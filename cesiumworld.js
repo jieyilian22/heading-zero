@@ -10,7 +10,7 @@
 (function(){
 'use strict';
 const CZ=FS.cz={on:false,failed:false,delta:null,err:null,why:null};
-CZ.TOKEN='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IkZpbjN5WldPNldxcExaY08iLCJqdGkiOiI2NGFmYWQ4OS0yMjFjLTRiYTYtYTU3Yy05ZDQ4Y2I3MjAwN2YiLCJpZCI6NTY3MDg4LCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoidW5kZWZpbmVkX2RlZmF1bHQiLCJpYXQiOjE3OTcwNTA1MjB9.dgcCuAvqDuL6CHi7ssOwUtwYFEOqn8RQyIdLVBbxfJo';
+CZ.TOKEN='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IjUySzM4TEJ1Wnh5OW9SZzEiLCJqdGkiOiJjZTQxMmUyNS02OTlmLTRlNjQtYTYwMy02YmVmMzNiNWFmMzMiLCJpZCI6NTY3MDg4LCJzdWIiOiJqaWV5aWxpYW4iLCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoiSGVhZGluZyBaZXJvICIsImlhdCI6MTc5NzA3ODc5M30.2v7MBuBvFqNwFEzGXtBzU-3XsltQ0_uOqp7meCGg8r8';
 const DEG=Math.PI/180, Q=location.search;
 const NO_IMAGERY=/[?&]czimg=none\b/.test(Q); // automated tests: skip Bing so they don't use up the free plan's 1,000 imagery sessions a month
 let shaderOff=false, C=null, w=null, osm=null, div=null, credits=null, t0=0, lastT=0, lastLL=null, imgReady=false, auth=0, neterr=0, loadedOnce=false;
