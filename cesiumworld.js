@@ -13,7 +13,7 @@ const CZ=FS.cz={on:false,failed:false,delta:null,err:null,why:null};
 CZ.TOKEN='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IkZpbjN5WldPNldxcExaY08iLCJqdGkiOiI2NGFmYWQ4OS0yMjFjLTRiYTYtYTU3Yy05ZDQ4Y2I3MjAwN2YiLCJpZCI6NTY3MDg4LCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoidW5kZWZpbmVkX2RlZmF1bHQiLCJpYXQiOjE3OTcwNTA1MjB9.dgcCuAvqDuL6CHi7ssOwUtwYFEOqn8RQyIdLVBbxfJo';
 const DEG=Math.PI/180, Q=location.search;
 const NO_IMAGERY=/[?&]czimg=none\b/.test(Q); // automated tests: skip Bing so they don't use up the free plan's 1,000 imagery sessions a month
-let C=null, w=null, osm=null, div=null, credits=null, t0=0, lastT=0, lastLL=null, imgReady=false, auth=0, neterr=0, loadedOnce=false;
+let shaderOff=false, C=null, w=null, osm=null, div=null, credits=null, t0=0, lastT=0, lastLL=null, imgReady=false, auth=0, neterr=0, loadedOnce=false;
 const Nmap={}; let wantApts=[];
 
 CZ.pref=function(){ try{ return localStorage.getItem('hz-scenery')==='classic'?'classic':'real'; }catch(e){ return 'real'; } };
@@ -29,14 +29,14 @@ function make(){
   const terrain=C.Terrain.fromWorldTerrain();
   terrain.readyEvent.addEventListener(tp=>{ CZ.tp=tp; tp.errorEvent.addEventListener(tileErr); sampleAll(); });
   terrain.errorEvent.addEventListener(e=>CZ.fail('terrain',e));
-  w=new C.CesiumWidget(div,{ baseLayer:base, terrain, useDefaultRenderLoop:false, creditContainer:credits, shadows:false, msaaSamples:1, scene3DOnly:true, requestRenderMode:false });
+  w=new C.CesiumWidget(div,{ baseLayer:base, terrain, useDefaultRenderLoop:false, creditContainer:credits, shadows:false, msaaSamples:1, scene3DOnly:true, requestRenderMode:false, showRenderLoopErrors:false });
   const sc=w.scene, gl=sc.globe;
   gl.depthTestAgainstTerrain=true; gl.maximumScreenSpaceError=2; gl.tileCacheSize=300; gl.enableLighting=true; gl.dynamicAtmosphereLighting=true; gl.showGroundAtmosphere=true;
   sc.fog.enabled=true; sc.fog.density=1.6e-4; sc.highDynamicRange=false; sc.skyAtmosphere.show=true;
   sc.screenSpaceCameraController.enableInputs=false; sc.camera.frustum.near=0.3;
   gl.tileLoadProgressEvent.addEventListener(n=>{ if(n===0&&imgReady&&CZ.tp)loadedOnce=true; });
-  sc.renderError.addEventListener((s,e)=>CZ.fail('render',e));
-  C.createOsmBuildingsAsync().then(t=>{ if(!w)return; osm=t; t.maximumScreenSpaceError=16; sc.primitives.add(t); mood(); }).catch(e=>console.warn('OSM buildings unavailable',e));
+  sc.renderError.addEventListener((s,e)=>{ if(osm&&!shaderOff&&(osm.customShader||osm.style)){ shaderOff=true; osm.customShader=undefined; osm.style=undefined; console.warn('building colours failed, plain buildings',e); return; } CZ.fail('render',e); });
+  C.createOsmBuildingsAsync().then(t=>{ if(!w)return; osm=t; t.maximumScreenSpaceError=16; try{ t.customShader=facadeShader(); }catch(e){ console.warn('facade shader off',e); } sc.primitives.add(t); mood(); }).catch(e=>console.warn('OSM buildings unavailable',e));
   t0=performance.now(); lastT=0; lastLL=null; CZ.delta=null; installGround();
 }
 function destroy(){ try{ if(w&&!w.isDestroyed())w.destroy(); }catch(e){} w=null; osm=null; CZ.tp=null; imgReady=NO_IMAGERY; auth=0; neterr=0; loadedOnce=false; }
@@ -111,7 +111,63 @@ function mood(){ if(!w)return; const k=CZ.tod||'day', sc=w.scene, L=w.imageryLay
   const m={day:[1,1,1],dusk:[0.8,0.9,1.08],night:[0.22,0.35,1.3]}[k]||[1,1,1];
   if(L){ L.brightness=m[0]; L.saturation=m[1]; L.gamma=m[2]; }
   sc.skyBox.show=k!=='night'; sc.backgroundColor=k==='night'?C.Color.fromCssColorString('#0a1322'):C.Color.BLACK.clone();
-  if(osm)osm.style=k==='night'?new C.Cesium3DTileStyle({color:'color("#3d4554")'}):(k==='dusk'?new C.Cesium3DTileStyle({color:'color("#d8c4b8")'}):undefined); }
+  if(osm&&!shaderOff){ osm.style=buildingStyle(k); if(osm.customShader)osm.customShader.setUniform('u_night',k==='night'?1:k==='dusk'?0.35:0); } }
+
+/* ---------- buildings: colours from OpenStreetMap tags, windows from a shader ---------- */
+// Facade tones. Tagged colour or material wins; otherwise the building type and height pick a palette,
+// and the OSM id picks a tone from it so neighbours differ.
+const PAL={warm:['#e6dccb','#d8c6a5','#cbb592','#efe8dc','#bf9878','#ad7d62','#d9d1c3','#c8bba6'],
+  cool:['#cfd2d4','#b9bfc5','#e2e3e1','#aab4bb','#d3d8d8','#c2c0b9'],
+  glass:['#8fa3b3','#9fb3bf','#7f96a8','#adbcc6','#71879a','#93a8a8'],
+  works:['#b9b4a8','#a5a59e','#c6c2b6','#9ea6a8']};
+const NAMED={white:'#ece8e0',grey:'#b9b8b3',gray:'#b9b8b3',red:'#a8584a',brown:'#8d6c55',yellow:'#e0cf96',beige:'#e2d5b8',black:'#4d4d4d',blue:'#8098ad',green:'#90a08b',orange:'#cf9a6a',pink:'#dcb2a8',cream:'#eee4cc',tan:'#cdb38e',silver:'#c4c7c9'};
+const MATERIAL={brick:'#a8644e',concrete:'#bcb8af',glass:'#8ea4b4',stone:'#cbbfa6',sandstone:'#d2b98f',wood:'#a5805c',metal:'#a9aeb2',steel:'#a2a8ad',plaster:'#e4ddce',timber_framing:'#c9b79a',reinforced_concrete:'#b5b2aa'};
+function buildingStyle(k){
+  const m=k==='night'?0.8:k==='dusk'?0.9:1, t=k==='dusk'?[1.06,0.95,0.86]:k==='night'?[0.9,0.95,1.1]:[1,1,1];
+  const col=h=>{ const n=parseInt(h.slice(1),16), f=(v,i)=>Math.min(255,Math.round(v*m*t[i])).toString(16).padStart(2,'0'); return "color('#"+f(n>>16&255,0)+f(n>>8&255,1)+f(n&255,2)+"')"; };
+  const pick=list=>{ let e=col(list[list.length-1]); for(let i=list.length-2;i>=0;i--)e="((${elementId} % "+list.length+" === "+i+") ? "+col(list[i])+" : "+e+")"; return e; };
+  const tag="${feature['building:colour']}", mat="${feature['building:material']}", b="${feature['building']}", h="${feature['cesium#estimatedHeight']}";
+  const cond=[["regExp('^#([0-9a-fA-F]{3}){1,2}$').test(String("+tag+"))","color("+tag+")*vec4("+(0.8*m)+","+(0.8*m)+","+(0.8*m)+",1)+vec4("+(0.15*m)+","+(0.15*m)+","+(0.15*m)+",0)"]];
+  for(const n in NAMED)cond.push([tag+" === '"+n+"'",col(NAMED[n])]);
+  for(const n in MATERIAL)cond.push([mat+" === '"+n+"'",col(MATERIAL[n])]);
+  cond.push(["("+b+" === 'house' || "+b+" === 'residential' || "+b+" === 'apartments' || "+b+" === 'detached' || "+b+" === 'terrace' || "+b+" === 'semidetached_house' || "+b+" === 'dormitory' || "+b+" === 'bungalow')",pick(PAL.warm)]);
+  cond.push([h+" > 55",pick(PAL.glass)]);
+  cond.push(["("+b+" === 'industrial' || "+b+" === 'warehouse' || "+b+" === 'hangar' || "+b+" === 'factory' || "+b+" === 'roof')",pick(PAL.works)]);
+  cond.push(["("+b+" === 'commercial' || "+b+" === 'office' || "+b+" === 'retail' || "+b+" === 'hospital' || "+b+" === 'university' || "+b+" === 'school')",pick(PAL.cool)]);
+  cond.push(["true",pick(PAL.warm.concat(PAL.cool.slice(0,3)))]);
+  return new C.Cesium3DTileStyle({color:{conditions:cond}}); }
+// Windows and floors drawn on walls (glass with a little sky reflection), lit windows at dusk and night.
+// Positions come in eye coordinates and are turned into a local east-north-up frame near the plane,
+// which keeps the pattern steady as the camera moves.
+function facadeShader(){ return new C.CustomShader({
+  uniforms:{ u_ec2enu:{type:C.UniformType.MAT3,value:new C.Matrix3()}, u_cam:{type:C.UniformType.VEC3,value:new C.Cartesian3()}, u_night:{type:C.UniformType.FLOAT,value:0} },
+  fragmentShaderText:`
+float hz_h(float n){ return fract(sin(n*12.9898)*43758.5453); }
+void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material){
+  vec3 p=u_ec2enu*fsInput.attributes.positionEC+u_cam;
+  vec3 n=normalize(u_ec2enu*fsInput.attributes.normalEC);
+  float id=float(fsInput.featureIds.featureId_0), r1=hz_h(id+1.7), r2=hz_h(id*3.1+5.3);
+  if(abs(n.z)>0.55){ material.diffuse*=(0.8+0.12*r1)*(1.0-0.82*u_night); return; }
+  vec2 tg=normalize(vec2(-n.y,n.x)); float u=dot(p.xy,tg);
+  float fh=3.0+r1*0.7, ws=2.2+r2*2.0, gr=0.45+r2*0.35;
+  vec2 g=vec2(u/ws,p.z/fh); vec2 f=fract(g);
+  float win=smoothstep(0.24,0.3,f.y)*smoothstep(0.86,0.8,f.y)*smoothstep(0.5-gr*0.5,0.5-gr*0.5+0.06,f.x)*smoothstep(0.5+gr*0.5,0.5+gr*0.5-0.06,f.x);
+  float fade=clamp(1.6-length(fwidth(g))*2.2,0.0,1.0); win*=fade;
+  vec3 v=normalize(-fsInput.attributes.positionEC); float fr=pow(1.0-abs(dot(v,normalize(fsInput.attributes.normalEC))),3.0);
+  vec3 glass=vec3(0.2,0.25,0.31)+vec3(0.35,0.42,0.5)*fr;
+  float band=0.94+0.06*step(0.9,f.y);
+  material.diffuse=mix(material.diffuse*band,glass,win*0.78);
+  float lit=step(1.0-0.55*u_night,hz_h(dot(floor(g),vec2(7.13,157.7))+id*0.37));
+  material.diffuse*=1.0-0.82*u_night;
+  material.emissive+=u_night*vec3(1.0,0.8,0.5)*(win*lit*1.5+(1.0-fade)*0.07);
+}`}); }
+// Frame for the shader: an east-north-up frame at a point near the plane, moved when the plane gets 4 km away.
+let _enuO=null, _enuInv=null, _e3=null, _iv3=null, _r3=null;
+function shaderFrame(cam){ if(!osm||!osm.customShader)return; const cs=osm.customShader;
+  if(!_enuO||C.Cartesian3.distance(_enuO,cam.positionWC)>4000){ _enuO=C.Cartesian3.clone(cam.positionWC,_enuO); _enuInv=C.Matrix4.inverseTransformation(C.Transforms.eastNorthUpToFixedFrame(_enuO),new C.Matrix4()); }
+  _e3=C.Matrix4.getMatrix3(_enuInv,_e3||new C.Matrix3()); _iv3=C.Matrix4.getMatrix3(cam.inverseViewMatrix,_iv3||new C.Matrix3());
+  _r3=C.Matrix3.multiply(_e3,_iv3,_r3||new C.Matrix3()); cs.setUniform('u_ec2enu',_r3);
+  cs.setUniform('u_cam',C.Matrix4.multiplyByPoint(_enuInv,cam.positionWC,new C.Cartesian3())); }
 
 /* ---------- per frame ---------- */
 let _m=null,_p=null,_v=null,_d=null,_u=null,_cc=null; const _o=new THREE.Vector3(), _f=new THREE.Vector3(), _up=new THREE.Vector3();
@@ -137,6 +193,6 @@ CZ.render=function(camera,ac,S){ if(!CZ.on||!w||!S||!S.d)return;
   if(gc!==undefined&&cc.height<gc+0.6){ cc.height=gc+0.6; _v=C.Cartographic.toCartesian(cc,undefined,_v); }
   cam.setView({destination:_v,orientation:{direction:_d,up:_u}});
   const fr=cam.frustum, asp=camera.aspect, vf=camera.fov*DEG; fr.aspectRatio=asp; fr.fov=asp>=1?2*Math.atan(Math.tan(vf/2)*asp):vf; fr.near=Math.max(0.3,camera.near); fr.far=5e6;
-  w.resize(); w.render(); };
+  shaderFrame(cam); w.resize(); w.render(); };
 CZ.w=()=>w; CZ.probe=globeH; CZ.debug=function(){ return {on:CZ.on,failed:CZ.failed,why:CZ.why,err:CZ.err,delta:CZ.delta,N:Object.fromEntries(Object.entries(Nmap).map(([k,v])=>[k,v.N])),img:imgReady,terrain:!!CZ.tp,osm:osm?osm.tilesLoaded:null,globe:w?w.scene.globe.tilesLoaded:null,loadedOnce}; };
 })();
