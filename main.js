@@ -499,6 +499,11 @@ function cockpitSimplify(){ const on=opt.mode==='casual'&&!opt.fullCockpit; cons
 
 /* ---------------- kids mode ---------------- */
 const KAPT=()=>AIRPORTS.filter(a=>sim.APT[a.icao]);
+// OurAirports sometimes gives the suburb or town an airport is in (Ferno for Milan Malpensa, Zaventem for Brussels).
+// Show the city people know; a bracket keeps a city's second airport apart in the airport lists.
+const CITY_FIX={WMKK:'Kuala Lumpur',VMMC:'Macau',RCTP:'Taipei',RKPC:'Jeju',LTFJ:'Istanbul (Sabiha Gökçen)',LIMC:'Milan (Malpensa)',LGAV:'Athens',EGPH:'Edinburgh',
+  EBBR:'Brussels',EDDF:'Frankfurt',KIAD:'Washington (Dulles)',MPTO:'Panama City',SBGL:'Rio de Janeiro',SKBO:'Bogotá'};
+for(const a of AIRPORTS)if(CITY_FIX[a.icao])a.city=CITY_FIX[a.icao];
 FS.AIRPORTS=AIRPORTS; FS.cityName=ic=>cityName(ic);
 function cityName(ic){ const a=AIRPORTS.find(x=>x.icao===ic); if(!a)return ic; return (a.city||a.name).replace(/\s*\(.*\)/,'').split(',')[0]; }
 function kidTripUI(){ const t=$('kidTrip'); if(!t)return; opt.kidFree=true; opt.to=opt.from; t.innerHTML=`${esc(cityName(opt.from))}<small>Start in the air over ${esc(cityName(opt.from))}. The yellow arrow points to the next sight. Press LAND to land at the closest airport.</small>`; document.querySelectorAll('#kidWhen button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===opt.tod)); }
