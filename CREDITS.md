@@ -1,0 +1,16 @@
+# Credits and licence
+
+Heading Zero is open source under the GNU General Public License, version 2 or later (see LICENSE.txt).
+
+- Aircraft model: A320neo exterior from the FlightGear A320 Family project
+  (https://github.com/legoboyvdlp/A320-family), GPL-2.0. Converted to a compact binary
+  for the browser and repainted in a generic livery: no airline, manufacturer or engine-maker
+  logos and no registration. Original licence: models/fg-a320neo/LICENSE-GPL2.txt
+- 3D engines: three.js r128 (MIT) for the aircraft and cockpit; CesiumJS 1.148.1 (Apache-2.0,
+  see cesium/LICENSE.md) for the real-world scenery.
+- Real-world scenery, streamed from Cesium ion on the free Community plan (personal, non-commercial use):
+  Cesium World Terrain, Bing Maps Aerial imagery, and Cesium OSM Buildings from
+  OpenStreetMap data (© OpenStreetMap contributors, ODbL). On-screen credits are shown in flight.
+- Classic scenery (used when the real-world scenery is off or unavailable):
+  Natural Earth (public domain); AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1 and others); NASA Blue Marble.
+- Airports and runways: OurAirports (public domain).
