@@ -581,7 +581,8 @@ function setup(opt){
     else {S.fcu.efis[0].ls=true;S.ap.lat='HDG';S.ap.vert='V/S';S.fcu.vs=-700;S.ctl.flapLever=2;S.flap=3;}
     S.law.gammaT=gamma;
   } else if(start==='explore'){ // airborne near the city's landmarks, small-plane speed
-    const ap=f.from; const lms=(FS.landmarks&&FS.landmarks.list||[]).filter(l=>dist(ap.lat,ap.lon,l.lat,l.lon)<45e3);
+    const ap=f.from, all=FS.landmarks&&FS.landmarks.list||[]; let lms=all.filter(l=>dist(ap.lat,ap.lon,l.lat,l.lon)<45e3);
+    if(!lms.length)lms=all.filter(l=>dist(ap.lat,ap.lon,l.lat,l.lon)<60e3); // airports far out of town (Incheon, Daxing)
     const tgt=lms.find(l=>l.t==='cbd')||lms[0]||{lat:ap.lat,lon:ap.lon};
     const p=dest(tgt.lat,tgt.lon,225,4500); S.lat=p[0];S.lon=p[1]; const ge=groundElev(S.lat,S.lon); S.alt=Math.max(ge,0)+1500*FT;
     poweredUp(); S.onGround=false;S.airborneOnce=true;S.gearPos=0;S.ctl.gear=0;S.flap=0;S.ctl.flapLever=0;

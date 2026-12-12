@@ -108,7 +108,7 @@ const lmLoaded={}; let lmT=0;
 function lmGround(l){ const T=FS.terrain; return T&&T.ready?T.height(l.lat,l.lon):0; }
 W.landmarkTick=function(ap,force){ const LM=FS.landmarks; if(!LM)return; const now=performance.now(); if(!force&&now-lmT<500)return; lmT=now;
   const coslat=Math.cos(origin.lat*DEG);
-  for(const l of LM.list){ if(l.t==='none')continue; const dx=(l.lon-S.lon)*111320*Math.cos(S.lat*DEG), dz=(l.lat-S.lat)*110950; const d=Math.hypot(dx,dz); const lim=l.t==='fuji'?220000:70000;
+  for(const l of LM.list){ const dx=(l.lon-S.lon)*111320*Math.cos(S.lat*DEG), dz=(l.lat-S.lat)*110950; const d=Math.hypot(dx,dz); const lim=l.t==='fuji'?220000:70000;
     let g=lmLoaded[l.id];
     if(d<lim&&!g){ g=LM.build(l); g.userData.l=l; g.userData.ground=g.userData.absolute?0:lmGround(l); scene.add(g); lmLoaded[l.id]=g; g.traverse(o=>{ if(o.isMesh&&FS.night&&o.material.emissive){ o.material=o.material.clone(); o.material.emissive.set(o.userData.cityLights||o.isInstancedMesh?0x2a2418:0x151515); } }); }
     else if(d>lim*1.3&&g){ scene.remove(g); g.traverse(o=>{if(o.geometry)o.geometry.dispose();}); delete lmLoaded[l.id]; continue; }
@@ -116,6 +116,14 @@ W.landmarkTick=function(ap,force){ const LM=FS.landmarks; if(!LM)return; const n
   }
 };
 W.landmarksVisible=function(){ return Object.values(lmLoaded); };
+// Top of the landmark models at a point (flight-model metres), for Explore's low-flying guard: a ray straight down.
+// which = 'all' (classic scenery) or 'keep' (only the models still drawn over Cesium's standard buildings).
+const _rc=new THREE.Raycaster(), _rdn=new THREE.Vector3(0,-1,0), _ro=new THREE.Vector3();
+W.modelTop=function(lat,lon,which){ const p=W.toLocal(lat,lon,0), objs=[];
+  for(const k in lmLoaded){ const g=lmLoaded[k], l=g.userData.l; if(which==='keep'&&!CZ_KEEP[l.t])continue; const dx=g.position.x-p.x, dz=g.position.z-p.z; if(dx*dx+dz*dz<4e6)objs.push(g); }
+  if(!objs.length)return undefined; _ro.set(p.x,9000,p.z); _rc.set(_ro,_rdn); _rc.far=12000; _rc.camera=FS.camera;
+  let hits; try{ hits=_rc.intersectObjects(objs,true); }catch(e){ return undefined; }
+  for(const h of hits){ const o=h.object; if(o.isMesh&&!o.isSprite)return h.point.y; } return undefined; };
 W.clearLandmarks=function(){ for(const k in lmLoaded){ scene.remove(lmLoaded[k]); delete lmLoaded[k]; } };
 
 /* ---------- buildings and trees scattered from the land-use map ---------- */
@@ -124,7 +132,7 @@ function initScatter(){ const bg=new THREE.BoxGeometry(1,1,1); bg.translate(0,0.
   const tg=new THREE.ConeGeometry(4,12,5); tg.translate(0,6,0); const t=new THREE.InstancedMesh(tg,new THREE.MeshLambertMaterial({color:0xffffff}),5000); t.frustumCulled=false; const rg=new THREE.ConeGeometry(1,1,4,1); rg.rotateY(Math.PI/4); rg.translate(0,0.5,0); const r=new THREE.InstancedMesh(rg,new THREE.MeshLambertMaterial({color:0xffffff}),20000); r.frustumCulled=false; const gs=new THREE.Shape(); gs.moveTo(-0.5,0); gs.lineTo(0,1); gs.lineTo(0.5,0); gs.lineTo(-0.5,0); const gg=new THREE.ExtrudeGeometry(gs,{depth:1,bevelEnabled:false}); gg.translate(0,0,-0.5); const g2=new THREE.InstancedMesh(gg,new THREE.MeshLambertMaterial({color:0xffffff}),20000); g2.frustumCulled=false; for(const m of [b,t,r,g2])m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(m.count*3).fill(1),3); scene.add(b); scene.add(t); scene.add(r); scene.add(g2); scat={b,t,r,g:g2}; if(FS.night)b.material.emissive.set(0x2a2418); }
 function hash(x,z){ let h=(Math.imul(x|0,73856093)^Math.imul(z|0,19349663))>>>0; h=Math.imul(h^(h>>>13),1274126177)>>>0; return (h>>>0)/4294967296; }
 function rebuildScatter(cx,cz){ const T=FS.terrain; const kx=111320*Math.cos(origin.lat*DEG), ky=110950; const mt=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),pp=new THREE.Vector3(),col=new THREE.Color(); const pal=[0x9a948a,0x8d9094,0xa49c8e,0x7d8287,0x8a7f72,0xb0aaa0,0x9b5a48,0xa8644e,0x6f7378];
-  const oe=origin.lon*kx, on=origin.lat*ky; let nb=0, nt=0, nr=0, ng=0; const cbd=[]; for(const l of (FS.landmarks&&FS.landmarks.list)||[]){ const lx=(l.lon-origin.lon)*kx, lz=-(l.lat-origin.lat)*ky; if(Math.hypot(lx-cx,lz-cz)<12000)cbd.push([lx,lz]); } const nearCbd=(x,z)=>cbd.some(c=>Math.hypot(c[0]-x,c[1]-z)<2600); const wallPal=[0xa5644a,0xb87a5c,0xe8dcc0,0xf1efe8,0xd8d0c2,0xcfc3ae,0xc9b9a4,0xb8c4a6]; const SBc=FS.suburb&&FS.suburb.covers; const roofPal=[0xa8553b,0x9a4a34,0x5e6266,0x3d4d5c,0x6a6e72,0x8c4636]; const B=22000, TT=5000; const st=75, R=5200;
+  const oe=origin.lon*kx, on=origin.lat*ky; let nb=0, nt=0, nr=0, ng=0; const cbd=[]; for(const l of (FS.landmarks&&FS.landmarks.list)||[]){ if(l.s)continue; const lx=(l.lon-origin.lon)*kx, lz=-(l.lat-origin.lat)*ky; if(Math.hypot(lx-cx,lz-cz)<12000)cbd.push([lx,lz]); } const nearCbd=(x,z)=>cbd.some(c=>Math.hypot(c[0]-x,c[1]-z)<2600); const wallPal=[0xa5644a,0xb87a5c,0xe8dcc0,0xf1efe8,0xd8d0c2,0xcfc3ae,0xc9b9a4,0xb8c4a6]; const SBc=FS.suburb&&FS.suburb.covers; const roofPal=[0xa8553b,0x9a4a34,0x5e6266,0x3d4d5c,0x6a6e72,0x8c4636]; const B=22000, TT=5000; const st=75, R=5200;
   for(let gz=-R;gz<=R&&(nb<B);gz+=st){ for(let gx=-R;gx<=R&&nb<B;gx+=st){ const wx=cx+gx, wz=cz+gz; const ix=Math.round((wx+oe)/st), iz=Math.round((wz-on)/st); const r1=hash(ix,iz), r2=hash(iz+7,ix-3);
       const x=ix*st-oe+(r1-0.5)*st*0.6, z=iz*st+on+(r2-0.5)*st*0.6; const lat=origin.lat-z/ky, lon=origin.lon+x/kx; const s=T.sample(lat,lon); if(s.water>0.3||s.flat>0.98)continue;
       if(s.urban>0.5&&r1<0.9){ if(SBc&&SBc(lat,lon))continue; const Y=new THREE.Vector3(0,1,0); const inCbd=nearCbd(x,z); const tw=hash(ix+11,iz+5);

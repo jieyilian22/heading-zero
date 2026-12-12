@@ -113,7 +113,7 @@ function startFlightNow(ov){ if(typeof ov==='string'){ const keep=opt.start; opt
   if((opt.start==='runway'||opt.start==='cold')&&!TUT.on&&opt.mode==='study')takeoffCard();
   else if(!TUT.on&&(opt.mode==='kids'?opt.start==='explore':opt.start==='runway'))briefCard();
   if(TUT.on)TUT.begin();
-  document.body.classList.remove('kidsfly','kidfly2'); W.setKids&&W.setKids(opt.mode==='kids'); if(opt.mode==='kids')kidInit(opt.start==='explore');
+  document.body.classList.remove('kidsfly','kidfly2','kidland'); W.setKids&&W.setKids(opt.mode==='kids'); if(opt.mode==='kids')kidInit(opt.start==='explore');
 }
 function briefCard(){ const r=$('report'),c=$('reportCard'); const ex=opt.mode==='kids';
   const rows=ex?[['◀ ▶','Turn left and right'],['▲ ▼','Climb and go down'],['W  S','Faster and slower (80 to 250 kt), or the FASTER and SLOWER buttons'],['★','Follow the yellow arrow to the next sight'],['LAND','Land at the closest airport'],['↺ Reset','Start again over the city']]
@@ -221,7 +221,9 @@ const PHASE_TIPS={
   DONE:['Landed','Spoilers pop up on the wings to stop them lifting, and the autobrake slows the plane. Hold U for reverse thrust, Space for brakes.']};
 function phaseTips(){ const ph=S.fms.phase; if(ph===S._lastPh)return; const prev=S._lastPh; S._lastPh=ph; if(prev===undefined&&ph!=='TAKEOFF')return; const t=PHASE_TIPS[ph]; if(t)tip(t[0],t[1]); }
 function tip(title,text){ if(opt.mode!=='casual')return; const f=$('lmFact'); f.innerHTML='<b>'+esc(title)+'</b>'+esc(text); f.style.opacity=1; clearTimeout(f._t); f._t=setTimeout(()=>f.style.opacity=0,11000); lmFactT=performance.now(); }
-function maxRate(){ if(!S.d||S.onGround)return 1; const ra=(S.alt-(S.d.gElev||0))/FT, alt=S.alt/FT; return ra<2500?4:alt<10000?4+12*Math.min(1,(alt-2500)/7500):16+48*Math.min(1,(alt-10000)/15000); }
+function maxRate(){ if(!S.d||S.onGround)return 1; const ra=(S.alt-(S.d.gElev||0))/FT, alt=S.alt/FT;
+  if(opt.mode==='kids'&&S.kid&&S.kid.ph==='approach')return ra>700?8:ra>350?4:ra>150?2:1; // Explore landing: slows down for the touchdown
+  return ra<2500?4:alt<10000?4+12*Math.min(1,(alt-2500)/7500):16+48*Math.min(1,(alt-10000)/15000); }
 function niceRate(r){ return r<2?Math.round(r*10)/10:r<10?Math.round(r*2)/2:Math.round(r); }
 function setRate(r,quiet){ r=Math.max(1,Math.min(64,niceRate(r))); if(r>1){ if(S.onGround){toast('Speed-up works once you are flying');r=1;} else if(!sim.apEngaged()){ if(opt.mode!=='study'&&S.d&&S.d.ra/FT>800){casualAP();toast('Autopilot switched on so the game can speed up');} else {toast('Turn the autopilot on (A) to speed up');r=1;} } } S.rateReq=r; const e=Math.min(r,maxRate()); if(!quiet||e<r)toast(e<r?'Sim speed ×'+e+' for now, up to ×'+r+' once higher up':'Sim speed ×'+e); S.timeAccel=e; rateUI(); }
 function rateUI(){ const sl=$('rateSl'), rq=S.rateReq||1; if(sl&&document.activeElement!==sl)sl.value=Math.log2(rq); $('rateVal').textContent='×'+niceRate(S.timeAccel||1)+((S.timeAccel||1)<rq?' (max)':''); const sk=$('bSkip'); const show=state==='flight'&&!S.onGround&&S.fms.phase==='CRUISE'||(state==='flight'&&!S.onGround&&S.d&&S.alt/FT>15000&&(S.d.togo||0)>140); sk.style.display=show&&(S.d.togo||0)>140?'':'none'; }
@@ -321,7 +323,7 @@ $('bPause').onclick=togglePause;
 setInterval(()=>{if(state==='flight')rateUI();},500);
 $('bSkip').onclick=()=>{$('bSkip').blur();skipToDescent();};
 $('bMenu').onclick=toMenu;
-function toMenu(){ state='menu'; document.body.classList.remove('kidsfly','kidfly2','inflight'); kidSay&&$('kidSay')&&($('kidSay').style.display='none'); TUT.on=false; TUT.render(); $('menu').style.display='grid'; $('hud').style.display='none'; $('report').style.display='none'; hideTip(); preview(); }
+function toMenu(){ state='menu'; document.body.classList.remove('kidsfly','kidfly2','kidland','inflight'); kidSay&&$('kidSay')&&($('kidSay').style.display='none'); TUT.on=false; TUT.render(); $('menu').style.display='grid'; $('hud').style.display='none'; $('report').style.display='none'; hideTip(); preview(); }
 
 function statusLine(){
   const d=S.d; if(!d)return; const a=d.att;
@@ -409,6 +411,7 @@ function frame(now){
     controls(dtR);
     if((!sim.apEngaged()||S.onGround)&&(S.rateReq||1)>1){S.rateReq=1;S.timeAccel=1;toast('Sim speed ×1');rateUI();} { const e=niceRate(Math.min(S.rateReq||1,maxRate())); if(e!==S.timeAccel){ S.timeAccel=e; rateUI(); } }
     const h=1/120; acc+=dtR*S.timeAccel*(TUT.on&&TUT.slow&&performance.now()-TUT.t0<12000?TUT.slow:1); let n=0; while(acc>=h&&n<480){ sim.step(h); acc-=h; n++; } if(n>=480)acc=0;
+    if(opt.mode==='kids')exploreGuard(dtR);
     events();
   }
   if(state!=='menu'||true){ W.update(camera,dtR,state==='menu'?'chase':view); if(state!=='menu')landmarkLabels(); }
@@ -511,7 +514,7 @@ function kidSay(t,silent){ const el=$('kidSay'); if(el&&!silent){ el.textContent
 function kidShowGear(){ if(view!=='chase')return; S.kidCam={t:0,dur:10,yaw0:chase.yaw,pit0:chase.pitch,dist0:chase.dist}; }
 function kidCamTick(dt){ const c=S.kidCam; if(!c)return; c.t+=dt; const f=c.t<1?c.t:c.t>c.dur-1.2?Math.max(0,(c.dur-c.t)/1.2):1, e=f*f*(3-2*f); chase.yaw=c.yaw0+(55-c.yaw0)*e; chase.pitch=c.pit0+(-14-c.pit0)*e; chase.dist=c.dist0+((W.fgOn?18:48)-c.dist0)*e; if(c.t>=c.dur){ chase.yaw=c.yaw0; chase.pitch=c.pit0; chase.dist=c.dist0; S.kidCam=null; } }
 function kidGlow(ids){ ['kGo','kUp','kDown','kLeft','kRight','kLand','kWheels','kFlaps'].forEach(i=>$(i).classList.toggle('glow',ids.includes(i))); }
-function kidInit(explore){ S.kid={ph:explore?'fly':S.onGround?'ready':'approach',alt:0,brake:false,did:{}}; document.body.classList.add('kidsfly'); setView('chase'); chase.dist=W.fgOn?26:70; chase.yaw=0; chase.pitch=10;
+function kidInit(explore){ LG.cells.clear(); LG.t=0; LG.req=-90; LG.hard=LG.under=-1e9; S.kid={ph:explore?'fly':S.onGround?'ready':'approach',alt:0,brake:false,did:{}}; document.body.classList.add('kidsfly'); setView('chase'); chase.dist=W.fgOn?26:70; chase.yaw=0; chase.pitch=10;
   if(explore){ S.kid.hello='You are the pilot! Use the arrows to fly. Follow the yellow arrow to see the sights.'; kidSay(S.kid.hello,true); $('kidSay').style.display='none'; $('kGo').style.display='none'; kidGlow([]); return; }
   $('kGo').style.display=S.onGround?'':'none';
   if(S.onGround){ kidSay('Press the big green GO button to take off!'); kidGlow(['kGo']); }
@@ -525,6 +528,58 @@ function kidFlaps(){ const k=S.kid; if(!k)return; if(k.ph==='approach'){ S.ctl.f
 function kidLand(){ const k=S.kid; if(!k||S.onGround)return; if(k.ph==='approach'){ kidSay('We are landing already! Watch the runway.'); return; } if(k.ph!=='fly'){ kidSay('Let\'s climb up high first!'); return; }
   let to=opt.to; if(opt.kidFree||opt.to===opt.from){ let best=null,bd=1e12; for(const a of KAPT()){ const d=Math.hypot((a.lat-S.lat)*111,(a.lon-S.lon)*111*Math.cos(S.lat*DEG)); if(d<bd){bd=d;best=a.icao;} } to=best; }
   opt.to=to; opt.arrRwy=null; fillRwys(); kidSay('Off we go to '+cityName(to)+'!'); const keep=opt.start; opt.start='final'; startFlightNow(); opt.start=keep; }
+// Explore landing fast-forward: each tap goes x2, x4, x8, then back to normal speed
+function kidTime(){ const k=S.kid; if(!k||k.ph!=='approach'||S.onGround)return; const st=[1,2,4,8]; k.ff=st[(st.indexOf(k.ff||1)+1)%st.length]; S.rateReq=k.ff; FS.audio.click();
+  kidSay(k.ff>1?'Fast forward! Time goes '+k.ff+' times faster.':'Back to normal speed.'); kidTimeUI(); }
+function kidTimeUI(){ const b=$('kTime'), k=S.kid; if(!b||!k)return; const e=S.timeAccel||1, t=(k.ff||1)>1?'⏩ ×'+e:'⏩ Fast forward'; if(b.textContent!==t)b.textContent=t; b.classList.toggle('on',(k.ff||1)>1); }
+
+/* Explore low flying. The plane may fly as low as LOW_CLR above whatever is under and ahead of it, and is never
+   allowed closer than HARD_CLR. Heights come from the scenery in use: Google's 3D mesh or the OSM buildings
+   (read from the tiles in view), the landmark models, and the ground, plus an allowance for the classic scenery's
+   generated buildings. Readings are cached on a ~20 m grid so the scenery is queried a few times per tick. */
+const LOW_CLR=30, HARD_CLR=12, LG={cells:new Map(),t:0,req:-90,hard:-1e9,under:-1e9,bldg:false};
+function nearLandmark(lat,lon,m){ const cl=Math.cos(lat*DEG); for(const l of (FS.landmarks&&FS.landmarks.list)||[]){ if(l.s)continue; const dy=(l.lat-lat)*110950, dx=(l.lon-lon)*111320*cl; if(dx*dx+dy*dy<m*m)return true; } return false; }
+function obstTop(lat,lon,now,q){ const key=q+':'+Math.round(lat*110950/q)+','+Math.round(lon*111320*Math.cos(lat*DEG)/q); let c=LG.cells.get(key);
+  if(c&&now-c.t<(q<30?2000:6000))return c;
+  const T=FS.terrain, ground=T&&T.ready?T.height(lat,lon):S.d.gElev, cz=!!(W.cz&&FS.cz&&FS.cz.on); let top=ground, known=false;
+  if(cz){ const h=FS.cz.surfaceTop(lat,lon); if(h!==undefined){ top=Math.max(top,h); known=true; } else if(c&&c.known){ top=Math.max(top,c.top); known=true; } } // not loaded in detail: keep the last reading
+  // classic scenery (its generated buildings and trees), or 3D scenery not loaded yet: an allowance for what may be there
+  if(!known&&T&&T.ready){ const sm=T.sample(lat,lon); top+=sm.water>0.3?0:sm.urban>0.5?(nearLandmark(lat,lon,2600)?87:25):15; }
+  const which=!cz?'all':FS.cz.g3d?null:'keep'; if(which&&W.modelTop){ const m=W.modelTop(lat,lon,which); if(m!==undefined)top=Math.max(top,m); }
+  if(LG.cells.size>6000)LG.cells.clear(); c={top,known,bldg:top-ground>40,t:now}; LG.cells.set(key,c); return c; }
+// Samples along the predicted path (an arc when banking): every 20 m (12 m either side too, for the first 60 m) for the next couple of
+// seconds, then further and further apart up to about 25 s ahead. hard = the lowest altitude allowed over the near
+// part of the path; under = the absolute floor here. req = the lowest flight-path angle (degrees) from which the
+// plane, after 0.6 s, could still pull up (5 deg/s, to a 15 deg climb) and pass LOW_CLR above everything
+// ahead, the way fighter jets' automatic ground-collision avoidance works. So the player can dive and the plane
+// levels off just in time, and it starts climbing early enough for tall buildings further ahead.
+const G_PULL=5*DEG, G_CLIMB=15*DEG, G_REACT=0.6;
+function recoverOk(g0,V,pts){ const sr=V*G_REACT*Math.cos(g0), zr=V*G_REACT*Math.sin(g0), gc=Math.max(g0,G_CLIMB);
+  const s1=V/G_PULL*(Math.sin(gc)-Math.sin(g0)), z1=V/G_PULL*(Math.cos(g0)-Math.cos(gc)), tc=Math.tan(gc);
+  for(const p of pts){ const s=p[0]; let z;
+    if(s<=sr)z=s*Math.tan(g0);
+    else if(s<=sr+s1){ const g=Math.asin(Math.min(1,Math.sin(g0)+(s-sr)*G_PULL/V)); z=zr+V/G_PULL*(Math.cos(g0)-Math.cos(g)); }
+    else z=zr+z1+(s-sr-s1)*tc;
+    if(z<p[1])return false; }
+  return true; }
+function lowGuard(d){ const now=performance.now(); if(now-LG.t<140)return LG; LG.t=now;
+  const V=Math.max(30,d.gs*KT), h=d.att.hdg*DEG, bank=d.att.bank*DEG, R=Math.abs(bank)>0.03?V*V/(9.81*Math.tan(Math.abs(bank))):1e9, sg=Math.sign(bank), cl=Math.cos(S.lat*DEG);
+  const far=clamp(V*25,1500,3500), nearEnd=Math.max(120,V*2); let reqNear=-90, hard=-1e9, under=-1e9, bldg=false; const pts=[];
+  const at=(s,off)=>{ const th=Math.min(s/R,2), fw=R>1e8?s:R*Math.sin(th), sd=(R>1e8?0:R*(1-Math.cos(th)))*sg+off;
+    const e=fw*Math.sin(h)+sd*Math.cos(h), n=fw*Math.cos(h)-sd*Math.sin(h); return [S.lat+n/110950,S.lon+e/(111320*cl)]; };
+  const ds=[]; for(let s=0;s<=nearEnd;s+=20)ds.push(s); for(let s=nearEnd*1.25;s<far;s*=1.25)ds.push(s); ds.push(far);
+  for(const s of ds){ const near=s<=nearEnd;
+    for(const off of s<=60?[0,-12,12]:[0]){ const p=at(s,off), c=obstTop(p[0],p[1],now,near?20:60); // ~20 m cells near the plane, 60 m further out
+      if(near)hard=Math.max(hard,c.top+HARD_CLR); if(s<=20)under=Math.max(under,c.top+HARD_CLR*0.5);
+      if(off===0){ const need=c.top+LOW_CLR-S.alt; if(s<40)reqNear=Math.max(reqNear,clamp(need*0.6,-90,25)); else pts.push([s,need]); if(c.bldg&&s<1200&&need>0)bldg=true; } } }
+  // lowest start angle that still recovers (the check gets easier as the angle goes up, so halve the interval)
+  let lo=-30*DEG, hi=30*DEG; if(recoverOk(lo,V,pts))hi=lo; else if(!recoverOk(hi,V,pts))lo=hi; else for(let i=0;i<9;i++){ const m=(lo+hi)/2; if(recoverOk(m,V,pts))hi=m; else lo=m; }
+  LG.req=Math.max(reqNear,hi/DEG); LG.hard=hard; LG.under=under; LG.bldg=bldg; return LG; }
+// After each frame's flight-model steps: lift the plane if it is below the hard floor (and never lower than 6 m
+// above what is directly under it), so it can't touch the ground or a building whatever the player does.
+function exploreGuard(dt){ const k=S.kid; if(opt.mode!=='kids'||!k||k.ph!=='fly'||!S.d||S.paused||LG.hard<-1e8)return;
+  if(S.alt<LG.hard){ S.alt+=Math.min(LG.hard-S.alt,40*dt); if(S.v.y<0)S.v.y=0; }
+  if(S.alt<LG.under)S.alt=LG.under; }
 function kidsTick(dt){ const k=S.kid; if(!k||!S.d)return; const d=S.d, agl=(S.alt-d.gElev)/FT;
   if(k.ph==='ready'){ S.ctl.pbrk=true; if(keys.Space)kidGo(); return; }
   if(k.ph==='roll'){ if(!S.onGround&&agl>60){ k.ph='climb'; kidSay('We are flying! Up, up, up!'); } return; }
@@ -535,12 +590,23 @@ function kidsTick(dt){ const k=S.kid; if(!k||!S.d)return; const d=S.d, agl=(S.al
     const L=keys.ArrowLeft||keys.KidL, R=keys.ArrowRight||keys.KidR, U=keys.ArrowUp||keys.KidU, D=keys.ArrowDown||keys.KidD; const bank=d.att.bank, gam=d.gamma/DEG;
     let sx=L&&!R?-1:R&&!L?1:0; if(!sx)sx=clamp(-bank*0.06,-0.7,0.7); if(Math.abs(bank)>38&&Math.sign(sx)===Math.sign(bank))sx=0;
     let sy=U&&!D?0.7:D&&!U?-0.6:clamp(-gam*0.12,-0.35,0.35);
-    const T=FS.terrain; const look=Math.max(0.02,d.gs*KT*40/111000); const ahead=T&&T.ready?Math.max(T.height(S.lat,S.lon),T.height(S.lat+Math.cos(d.att.hdg*DEG)*look,S.lon+Math.sin(d.att.hdg*DEG)*look/Math.cos(S.lat*DEG))):d.gElev; const minA=ahead/FT+1000;
-    if(S.alt/FT<minA+300&&gam<1.5){ sy=Math.max(sy,0.6); if(!k.lowT||performance.now()-k.lowT>9000){k.lowT=performance.now(); kidSay('That is low enough! Up we go a little.');} }
-    if(S.alt/FT>20000&&sy>0)sy=Math.min(sy,clamp(-gam*0.12,-0.35,0)); if(gam>9&&sy>0)sy=0; if(gam<-8&&sy<0)sy=0;
+    // low flying: stay at least LOW_CLR (100 ft) above the highest thing on the path ahead (ground, trees, buildings,
+    // bridges, towers), climbing early and more steeply for tall ones. exploreGuard() is the hard stop.
+    const G=lowGuard(d), syMin=clamp((G.req-gam)*0.15,-1,1), gMax=clamp(G.req+3,9,25);
+    if(syMin>sy){ const above=S.alt-(G.hard-HARD_CLR); // height above the highest thing close by
+      // say something only when it matters: climbing over something, or at the lowest height allowed (not while
+      // merely easing a steep dive far above the ground)
+      if(syMin>sy+0.15&&syMin>0.05&&(G.req>1||above<LOW_CLR+30)&&(!k.lowT||performance.now()-k.lowT>12000)){ k.lowT=performance.now();
+        kidSay(G.req>1&&G.bldg?'Watch out, tall buildings! Up we go.':G.req>1?'Up we go a little!':'That is low enough!'); }
+      sy=syMin; }
+    if(S.alt/FT>20000&&sy>0)sy=Math.min(sy,clamp(-gam*0.12,-0.35,0)); if(gam>gMax&&sy>0)sy=0; if(gam<-8&&sy<0)sy=0;
     S.ctl.sx=sx; S.ctl.sy=sy; k.did.flew=1;
     return; }
-  if(k.ph==='approach'){ if(!S.fcu.ap1&&!S.onGround){ S.fcu.ap1=true; } if(S.onGround){ k.ph='landed'; S.ctl.thr=[0,0]; k.brake=true; kidSay('We landed! Hooray!'); kidGlow([]); } return; }
+  if(k.ph==='approach'){ if(!S.fcu.ap1&&!S.onGround){ S.fcu.ap1=true; }
+    // fast-forward eases back to normal speed for the touchdown (see maxRate), then switches off quietly
+    if(k.ff>1&&agl<120){ k.ff=1; S.rateReq=1; }
+    document.body.classList.toggle('kidland',!S.onGround); kidTimeUI();
+    if(S.onGround){ k.ph='landed'; k.ff=1; S.rateReq=1; S.timeAccel=1; document.body.classList.remove('kidland'); S.ctl.thr=[0,0]; k.brake=true; kidSay('We landed! Hooray!'); kidGlow([]); } return; }
   if(k.ph==='landed'){ S.ctl.thr=[0,0]; k.brake=true; }
 }
 function kidStars(){ const k=S.kid||{did:{}}; const n=1+(k.did.wheels?1:0)+(k.did.flaps?1:0); const r=$('report'),c=$('reportCard');
@@ -548,7 +614,7 @@ function kidStars(){ const k=S.kid||{did:{}}; const n=1+(k.did.wheels?1:0)+(k.di
   r.style.display='grid'; kidSay(n===3?'Three stars! Amazing flying, Captain!':'Great flying! You got '+n+' stars!',true); $('kAgain').onclick=()=>{ r.style.display='none'; const f=opt.from; opt.from=opt.kidFree?opt.to:opt.from; opt.depRwy=null; fillRwys(); startFlight('explore'); }; $('kMenu').onclick=()=>{ r.style.display='none'; toMenu(); }; }
 function kidBind(){ const hold=(id,key)=>{ const b=$(id); const on=e=>{e.preventDefault();keys[key]=true;b.classList.add('on');}; const off=()=>{keys[key]=false;b.classList.remove('on');}; b.addEventListener('pointerdown',on); b.addEventListener('pointerup',off); b.addEventListener('pointerleave',off); b.addEventListener('pointercancel',off); };
   hold('kUp','KidU'); hold('kDown','KidD'); hold('kLeft','KidL'); hold('kRight','KidR');
-  $('kGo').onclick=kidGo; $('kWheels').onclick=kidWheels; $('kFlaps').onclick=kidFlaps; $('kLand').onclick=kidLand; $('kFast').onclick=()=>kidSpeed(1); $('kSlow').onclick=()=>kidSpeed(-1); $('kCam').onclick=()=>setView(view==='cockpit'?'chase':'cockpit');
+  $('kGo').onclick=kidGo; $('kWheels').onclick=kidWheels; $('kFlaps').onclick=kidFlaps; $('kLand').onclick=kidLand; $('kFast').onclick=()=>kidSpeed(1); $('kSlow').onclick=()=>kidSpeed(-1); $('kTime').onclick=kidTime; $('kCam').onclick=()=>setView(view==='cockpit'?'chase':'cockpit');
   $('kidMapBtn').onclick=kidMapOpen; $('kidDone').onclick=kidMapDone; 
   $('kidFly').onclick=()=>startFlight('explore'); $('bReset').onclick=resetFlight; $('bFF').onclick=fastForward; $('kidWhen').onclick=e=>{ const b=e.target.closest('button'); if(!b)return; opt.tod=b.dataset.v; $('tod').value=opt.tod; W.setTime(opt.tod); kidTripUI(); }; }
 
@@ -563,6 +629,6 @@ function boot(){
   kidBind(); flyPadBind(); $('tutBtn').onclick=()=>TUT.startLesson(0); setTimeout(welcomeTutorial,600);
   requestAnimationFrame(frame);
 }
-FS.dbg={opt,startFlight,setView,fillRwys,simpleUI,TUT,kidLand,kidGo,get state(){return state;},get view(){return view;}};
+FS.dbg={opt,startFlight,setView,fillRwys,simpleUI,TUT,kidLand,kidGo,LG,get state(){return state;},get view(){return view;}};
 (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(boot,boot);
 })();

@@ -160,22 +160,70 @@ function installGround(){ const T=FS.terrain; if(!T||T._cz)return; T._cz=true; c
 // airport the offset found on its runways is kept; away from airports the terrain offset is used, which agrees with
 // Google's ground to within a few metres. Nothing is stored beyond the current page.
 const GA={}; let gPick=0, gUnder=null, gUnderT=0, gProbeT=0;
-function gHeight(lat,lon){ const t=g&&gState==='ready'?g:gOld; if(!t||!t.show)return undefined; _gc=_gc||new C.Cartographic(); _gc.longitude=lon*DEG; _gc.latitude=lat*DEG; _gc.height=0;
-  try{ return t.getHeight(_gc,w.scene); }catch(e){ return undefined; } }
+// Height of Google's mesh at a point, from a tile fine enough to trust. Cesium's own getHeight takes the first tile
+// the ray hits, and while tiles load (or far from the camera) that can be a coarse tile whose surface is hundreds of
+// metres out: -1,468 m was read at Sydney Airport's runway ends with the plane over the city, which threw the whole
+// scenery offset. Tiles coarser than maxErr metres (their geometric error) are skipped. Returns {h, err} or undefined.
+let _ray=null, _pp=null, _hit=null, _hc=null; const _cand=[];
+function gTop(t,lat,lon,maxErr){ if(!t||!w||!t.show)return undefined; const sc=w.scene, ell=sc.ellipsoid;
+  _gc=_gc||new C.Cartographic(); _gc.longitude=lon*DEG; _gc.latitude=lat*DEG; _gc.height=0;
+  if(!t._selectedTiles){ let h; try{ h=t.getHeight(_gc,sc); }catch(e){} return h===undefined?undefined:{h,err:maxErr}; } // (private Cesium list gone? plain reading)
+  _ray=_ray||new C.Ray(); _pp=_pp||new C.Cartesian3(); _hit=_hit||new C.Cartesian3(); _hc=_hc||new C.Cartographic();
+  const p=ell.cartographicToCartesian(_gc,_pp); C.Cartesian3.normalize(p,_ray.direction); C.Cartesian3.negate(_ray.direction,_ray.direction);
+  C.Cartesian3.multiplyByScalar(_ray.direction,-2*ell.maximumRadius,_ray.origin);
+  const ux=-_ray.direction.x, uy=-_ray.direction.y, uz=-_ray.direction.z, cand=_cand; cand.length=0;
+  // the ray runs along the line from the Earth's centre through the point: a tile is a candidate if its bounding
+  // sphere touches that line on this side of the Earth
+  for(const tile of t._selectedTiles){ if(!tile.content||!(tile.geometricError<=maxErr))continue;
+    const bs=tile.contentBoundingVolume.boundingSphere, c=bs.center, dot=c.x*ux+c.y*uy+c.z*uz;
+    if(dot>0&&c.x*c.x+c.y*c.y+c.z*c.z-dot*dot<=bs.radius*bs.radius)cand.push(tile); }
+  if(cand.length>1)cand.sort((a,b)=>C.BoundingSphere.distanceSquaredTo(a.contentBoundingVolume.boundingSphere,_ray.origin)-C.BoundingSphere.distanceSquaredTo(b.contentBoundingVolume.boundingSphere,_ray.origin));
+  for(const tile of cand){ let hit; try{ hit=tile.content.pick(_ray,sc.frameState,_hit); }catch(e){ continue; }
+    if(!hit)continue; const c=ell.cartesianToCartographic(hit,_hc); if(c)return {h:c.height,err:tile.geometricError}; }
+  return undefined; }
+function gHeight(lat,lon,maxErr){ const r=gTop(g&&gState==='ready'?g:gOld,lat,lon,maxErr||8); return r?r.h:undefined; }
+// The drawing offset (Cesium height minus flight-model height) is the local geoid height N give or take a runway's
+// few metres, so anything further than 40 m from N is a bad reading. N comes from Cesium terrain at the airports.
+function offsetOk(t,lat,lon){ const N=CZ.geoid(lat,lon); return N===null?Math.abs(t)<120:Math.abs(t-N)<40; }
+function safeDelta(lat,lon){ const N=CZ.geoid(lat,lon), d=CZ.delta; if(d===null||d===undefined)return N===null?0:N; return N!==null&&Math.abs(d-N)>40?N:d; }
+// Top of the 3D scenery at a point (Google's mesh, or the OSM buildings), in flight-model metres; undefined where
+// nothing trustworthy is loaded. Used by Explore's low-flying guard. Half a Google tile's geometric error is added
+// for the coarser tiles further ahead, so a simplified tower never reads much lower than it is.
+CZ.surfaceTop=function(lat,lon){ if(!CZ.on||!w)return undefined; const d=safeDelta(lat,lon);
+  if(CZ.kind==='google'){ const r=gTop(g&&gState==='ready'?g:gOld,lat,lon,40); return r?r.h-d+(r.err>8?r.err*0.5:0):undefined; }
+  if(!osm||!osm.show)return undefined; oiScan(); const cl=Math.cos(lat*DEG), i0=Math.round(lat*OI_Q), j0=Math.round(lon*OI_Q*cl); let h=-1;
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){ const v=OI.get((i0+a)+','+(j0+b)); if(v>h)h=v; }
+  if(h<0&&!oiCovered(lat,lon,cl))return undefined; // not loaded yet: the caller allows for what may be there
+  return FS.terrain.height(lat,lon)+Math.max(h,0)+OI_EXTRA; };
+// OSM buildings: ray tests against these tiles take tens of milliseconds each, so instead each building's centre and
+// estimated height go into a 50 m grid as tiles come into view, and a reading is the tallest building in the 3 x 3
+// cells around the point (so within about 75 m), plus OI_EXTRA for trees and buildings still to load.
+const OI=new Map(), OI_Q=110950/50, OI_EXTRA=12, oiAreas=[]; let oiT=0, oiGen=1;
+function oiAdd(c){ if(c.innerContents){ for(const ic of c.innerContents)oiAdd(ic); return; } const n=c.featuresLength||0;
+  for(let i=0;i<n;i++){ let lat,lon,h; try{ const f=c.getFeature(i); lat=f.getProperty('cesium#latitude'); lon=f.getProperty('cesium#longitude'); h=f.getProperty('cesium#estimatedHeight'); }catch(e){ continue; }
+    if(!(h>0)||!isFinite(lat)||!isFinite(lon))continue; const k=Math.round(lat*OI_Q)+','+Math.round(lon*OI_Q*Math.cos(lat*DEG)), o=OI.get(k); if(o===undefined||h>o)OI.set(k,h); } }
+function oiScan(){ const now=performance.now(); if(!osm||!osm._selectedTiles||now-oiT<500)return; oiT=now; let budget=4;
+  if(OI.size>250000){ OI.clear(); oiAreas.length=0; oiGen++; }
+  for(const t of osm._selectedTiles){ const c=t.content; if(!c||c._hzIdx===oiGen||!(c.featuresLength>0||c.innerContents))continue; c._hzIdx=oiGen; try{ oiAdd(c); }catch(e){}
+    // tiles this fine hold the city's buildings (finer ones add small ones): their area counts as known
+    if(t.geometricError<=310){ const bs=t.boundingSphere, cg=C.Cartographic.fromCartesian(bs.center); if(cg)oiAreas.push([cg.latitude/DEG,cg.longitude/DEG,bs.radius]); if(oiAreas.length>400)oiAreas.shift(); }
+    if(--budget<=0)break; } }
+function oiCovered(lat,lon,cl){ for(const a of oiAreas){ const dy=(a[0]-lat)*110950, dx=(a[1]-lon)*111320*cl; if(dx*dx+dy*dy<a[2]*a[2]*0.8)return true; } return false; }
 function nearestApt(lat,lon){ let best=null,bd=1e18; const cl=Math.cos(lat*DEG);
   for(const ap of wantApts){ const dx=(ap.lon-lon)*cl, dy=ap.lat-lat, d=dx*dx+dy*dy; if(d<bd){ bd=d; best=ap; } }
   return best?{ap:best,km:Math.sqrt(bd)*111.2}:null; }
-// Before the plane gets there: read Google's surface in each runway's touchdown zone, where it is in view.
+// Before the plane gets there: read Google's surface in each runway's touchdown zone, where it is in view and
+// loaded in detail (tiles under 8 m of error).
 function probeRunways(ap){ const T=FS.terrain, sim=FS.sim, out=[];
-  for(const e of ap.ends||[]){ const p=sim.dest(e.lat,e.lon,e.hdg,300), h=gHeight(p[0],p[1]); if(h!==undefined)out.push(h-T.height(p[0],p[1])); }
+  for(const e of ap.ends||[]){ const p=sim.dest(e.lat,e.lon,e.hdg,300), h=gHeight(p[0],p[1],8); if(h!==undefined){ const t=h-T.height(p[0],p[1]); if(offsetOk(t,p[0],p[1]))out.push(t); } }
   if(out.length){ out.sort((a,b)=>a-b); GA[ap.icao]={off:out[out.length>>1],n:0}; } }
 function googleTarget(S,now){ const na=nearestApt(S.lat,S.lon); if(!na||na.km>9)return null;
   const ap=na.ap, s=FS.terrain.sample(S.lat,S.lon), a=GA[ap.icao], agl=S.alt-S.d.gElev;
   if(now-gPick>250){ gPick=now;
-    if(s.rf>0.5&&agl<150){ const h=gHeight(S.lat,S.lon);
+    if(s.rf>0.5&&agl<150){ const h=gHeight(S.lat,S.lon,8);
       if(h!==undefined){ const t=h-S.d.gElev, ref=a?a.off:CZ.delta;
         // once a few readings agree, ignore spikes (approach lights, aerials) more than 4 m off
-        if(ref===null||Math.abs(t-ref)<(a&&a.n>2?4:30)){ gUnder=t; gUnderT=now; if(a){ a.off+=(t-a.off)*0.3; a.n++; } else GA[ap.icao]={off:t,n:1}; } } }
+        if(offsetOk(t,S.lat,S.lon)&&(ref===null||Math.abs(t-ref)<(a&&a.n>2?4:30))){ gUnder=t; gUnderT=now; if(a){ a.off+=(t-a.off)*0.3; a.n++; } else GA[ap.icao]={off:t,n:1}; } } }
     else if((!a||a.n===0)&&now-gProbeT>1000){ gProbeT=now; probeRunways(ap); } }
   if(gUnder!==null&&now-gUnderT<1200&&s.rf>0.5)return gUnder;
   const b=GA[ap.icao]; if(b&&s.flat>0.2)return b.off;
@@ -280,11 +328,11 @@ CZ.render=function(camera,ac,S){ if(!CZ.on||!w||!S||!S.d)return;
   // draw offset = Cesium ground minus flight-model ground under the plane. Away from runways this is the geoid
   // offset; on runways it also absorbs the small difference between Cesium's runway and the published elevation.
   const tg=CZ.kind==='google'?googleTarget(S,now):null, rate=Math.min(1,dt*(S.onGround?3:0.8));
-  if(tg!==null){ if(CZ.delta===null)CZ.delta=tg; else CZ.delta+=(tg-CZ.delta)*rate; }
+  if(tg!==null&&offsetOk(tg,S.lat,S.lon)){ if(CZ.delta===null)CZ.delta=tg; else CZ.delta+=(tg-CZ.delta)*rate; }
   else { const gg=globeH(S.lat,S.lon);
     if(gg!==undefined&&Math.abs(gg-S.d.gElev)<350){ const t=gg-S.d.gElev; if(CZ.delta===null)CZ.delta=t; else CZ.delta+=(t-CZ.delta)*rate; }
     else if(CZ.delta===null){ const N=CZ.geoid(S.lat,S.lon); if(N!==null)CZ.delta=N; } }
-  const dl=CZ.delta===null?0:CZ.delta, sc=w.scene, cam=sc.camera;
+  const dl=safeDelta(S.lat,S.lon), sc=w.scene, cam=sc.camera;
   _p=C.Cartesian3.fromDegrees(S.lon,S.lat,S.alt+dl,undefined,_p); _m=C.Transforms.eastNorthUpToFixedFrame(_p,undefined,_m);
   // Three local axes are x east, y up, z south; Cesium ENU is x east, y north, z up
   _o.copy(camera.position).sub(ac.position); _v=C.Matrix4.multiplyByPoint(_m,new C.Cartesian3(_o.x,-_o.z,_o.y),_v||new C.Cartesian3());
