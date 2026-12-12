@@ -1,6 +1,6 @@
 /* Beginner navigation: direction arrow with distance/turn readout and a corner mini-map (casual and kids) */
 (function(){
-const FS=window.FS; const N=FS.nav={}; let mapImg=null, mapW=0, mapH=0, last=0;
+const FS=window.FS; const N=FS.nav={}; let mapImg=null, mapW=0, mapH=0, last=0; N.tilesInfo=()=>({n:tiles.size,ok:[...tiles.values()].filter(t=>t.ok).length,errs,src:lastSrc});
 function buildMap(){ const im=new Image(); im.crossOrigin='anonymous'; im.onload=()=>{ try{ const w=im.width,h=im.height, c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.drawImage(im,0,0); const d=x.getImageData(0,0,w,h), p=d.data;
     for(let i=0;i<p.length;i+=4){ const e=p[i]*30, land=p[i+1]>127, urb=p[i+2]>127; let r,g,b;
       if(!land){ r=38; g=92; b=140; } else if(urb){ r=196; g=186; b=170; } else { const t=Math.min(1,e/2500); r=118+70*t; g=150+20*t-30*Math.max(0,t-0.6); b=88+40*t; if(e>3500){r=g=b=235;} }
@@ -25,13 +25,48 @@ N.tick=function(opt,S,state){ const show=state==='flight'&&opt.mode!=='study'&&S
     else { const nm=(T.dTo||dm)/1852; $('navTxt').innerHTML='<b>'+esc(T.name)+'</b><span>'+(nm<10?nm.toFixed(1):Math.round(nm))+' nm to go · '+(T.wpKind==='rwy'?'runway ':T.wpKind==='faf'||T.wpKind==='if'?'line up for landing, ':'')+turn+(sim.apEngaged()&&S.ap.lat==='NAV'?' · autopilot is steering':'')+'</span>'; } }
   drawMap(opt,S,T); };
 function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function drawMap(opt,S,T){ const c=$('miniMap'), x=c.getContext('2d'), W=c.width, H=c.height, sim=FS.sim, f=S.fms;
-  // span: kids 120 km around the plane; casual fits plane + destination (min 150 km)
+// Map tiles, fetched only for what the mini-map shows. Two sources:
+// - Google Maps (roadmap) while Google's photoreal cities are on, because Cesium's terms for Google content don't
+//   allow a non-Google map next to it (see FS.cz.mapProvider). Google's logo and map data credit go on the map.
+// - OpenStreetMap's standard tiles otherwise, cached by the browser as the OSM tile usage policy asks, with the
+//   attribution on the map. If they can't load, the built-in coloured map underneath stays.
+const OSM_URL='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const tiles=new Map(), errs={osm:0,google:0}; let gmap=null, lastSrc=null;
+function tile(src,z,x,y,load){ const k=src+'/'+z+'/'+x+'/'+y; let t=tiles.get(k); if(t){ t.t=performance.now(); return t; } if(!load)return null;
+  if(tiles.size>=120){ let ok=null,ot=1e18; for(const [kk,v] of tiles)if(v.t<ot){ ot=v.t; ok=kk; } const o=tiles.get(ok); if(o&&o.img&&o.img.close)try{ o.img.close(); }catch(e){} tiles.delete(ok); }
+  t={img:null,ok:false,bad:false,flip:false,t:performance.now()};
+  if(src==='osm'){ const img=new Image(); t.img=img; img.onload=()=>{ t.ok=true; errs.osm=0; }; img.onerror=()=>{ t.bad=true; errs.osm++; };
+    img.src=OSM_URL.replace('{z}',z).replace('{x}',x).replace('{y}',y); }
+  else { let p=null; try{ p=gmap&&gmap.requestImage(x,y,z); }catch(e){} if(!p)return null; // busy: asked again next time
+    // Cesium hands back image bitmaps upside down (ready for WebGL); drawTile turns them the right way up
+    p.then(im=>{ if(!im){ t.bad=true; return; } t.img=im; t.flip=typeof ImageBitmap!=='undefined'&&im instanceof ImageBitmap; t.ok=true; errs.google=0; }).catch(()=>{ t.bad=true; errs.google++; }); }
+  tiles.set(k,t); return t; }
+// draw the square (sx, sy, size s) of a tile at (dx, dy, size ds)
+function drawTile(x,t,sx,sy,s,dx,dy,ds){ if(!t.flip){ x.drawImage(t.img,sx,sy,s,s,dx,dy,ds,ds); return; }
+  const h=t.img.height; x.save(); x.translate(dx,dy+ds); x.scale(1,-1); x.drawImage(t.img,sx,h-sy-s,s,s,0,0,ds,ds); x.restore(); }
+const mercX=lon=>(lon+180)/360, mercY=lat=>{ const s=Math.sin(Math.max(-85.05,Math.min(85.05,lat))*Math.PI/180); return 0.5-Math.log((1+s)/(1-s))/(4*Math.PI); };
+function drawMap(opt,S,T){ const c=$('miniMap'), x=c.getContext('2d'), sim=FS.sim, f=S.fms;
+  // sharp on high-resolution screens: the canvas holds device pixels, drawing uses a 240 x 240 layout
+  const W=240, H=240, dpr=Math.min(2,window.devicePixelRatio||1), PX=Math.round(W*Math.max(1,dpr*(c.clientWidth||200)/W));
+  if(c.width!==PX){ c.width=PX; c.height=PX; } x.setTransform(PX/W,0,0,PX/W,0,0);
+  // span: kids 40 km around the plane; casual fits plane + destination (min 150 km)
   let cLat=S.lat, cLon=S.lon, spanKm=opt.mode==='kids'?40:150;
   if(opt.mode!=='kids'&&f.to){ const dk=sim.dist(S.lat,S.lon,f.to.lat,f.to.lon)/1000; if(dk<1500){ cLat=(S.lat+f.to.lat)/2; cLon=S.lon+wrap180(f.to.lon-S.lon)/2; spanKm=Math.max(150,dk*1.35); } else spanKm=900; }
-  const kmPerPx=spanKm/W, cosL=Math.cos(cLat*Math.PI/180); const toXY=(la,lo)=>[W/2+wrap180(lo-cLon)*111.32*cosL/kmPerPx, H/2-(la-cLat)*110.57/kmPerPx];
-  x.fillStyle='#265c8c'; x.fillRect(0,0,W,H);
-  if(mapImg){ const degW=spanKm/(111.32*cosL), degH=spanKm/110.57; const sx=(cLon-degW/2+180)/360*mapW, sy=(90-(cLat+degH/2))/180*mapH, sw=degW/360*mapW, sh=degH/180*mapH; x.imageSmoothingEnabled=true; try{ x.drawImage(mapImg,sx,sy,sw,sh,0,0,W,H); if(sx<0)x.drawImage(mapImg,sx+mapW,sy,sw,sh,0,0,W,H); if(sx+sw>mapW)x.drawImage(mapImg,sx-mapW,sy,sw,sh,0,0,W,H); }catch(e){} }
+  // web-mercator zoom: the level whose pixels are at least as big as the map's, so labels stay readable
+  const kmPerPx=spanKm/W, cosL=Math.cos(cLat*Math.PI/180), mpp=kmPerPx*1000;
+  const z=Math.max(1,Math.min(13,Math.floor(Math.log2(156543.03*cosL/mpp)))), n=2**z, wpx=256*n, sc=156543.03*cosL/n/mpp;
+  const cx=mercX(cLon)*wpx, cy=mercY(cLat)*wpx;
+  const toXY=(la,lo)=>{ let dx=mercX(lo)*wpx-cx; if(dx>wpx/2)dx-=wpx; else if(dx<-wpx/2)dx+=wpx; return [W/2+dx*sc,H/2+(mercY(la)*wpx-cy)*sc]; };
+  // with Google's photoreal cities on, only Google's map may be shown (a plain background until it loads, or if it can't)
+  const czg=!!(FS.cz&&FS.cz.g3d&&FS.cz.mapProvider), gp=czg?FS.cz.mapProvider():false; gmap=gp||null;
+  const src=czg?(gp&&errs.google<12?'google':null):(errs.osm<12?'osm':null); lastSrc=src;
+  x.fillStyle=czg?'#e8e4dc':'#265c8c'; x.fillRect(0,0,W,H);
+  if(mapImg&&!czg){ const degW=spanKm/(111.32*cosL), degH=spanKm/110.57; const sx=(cLon-degW/2+180)/360*mapW, sy=(90-(cLat+degH/2))/180*mapH, sw=degW/360*mapW, sh=degH/180*mapH; x.imageSmoothingEnabled=true; try{ x.drawImage(mapImg,sx,sy,sw,sh,0,0,W,H); if(sx<0)x.drawImage(mapImg,sx+mapW,sy,sw,sh,0,0,W,H); if(sx+sw>mapW)x.drawImage(mapImg,sx-mapW,sy,sw,sh,0,0,W,H); }catch(e){} }
+  if(src){ const tx0=Math.floor((cx-W/2/sc)/256), tx1=Math.floor((cx+W/2/sc)/256), ty0=Math.max(0,Math.floor((cy-H/2/sc)/256)), ty1=Math.min(n-1,Math.floor((cy+H/2/sc)/256)), ts=256*sc;
+    for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){ const X=((tx%n)+n)%n, dx=W/2+(tx*256-cx)*sc, dy=H/2+(ty*256-cy)*sc; const t=tile(src,z,X,ty,true);
+      try{ if(t&&t.ok){ drawTile(x,t,0,0,t.img.width,dx,dy,ts+0.6); continue; }
+        // still loading: show the part of an already loaded parent tile meanwhile
+        for(let k=1;k<=3&&z-k>=0;k++){ const p=tile(src,z-k,X>>k,ty>>k,false); if(p&&p.ok){ const q=p.img.width>>k; drawTile(x,p,(X%(1<<k))*q,(ty%(1<<k))*q,q,dx,dy,ts+0.6); break; } } }catch(e){} } }
   // route
   if(opt.mode!=='kids'&&f.route&&f.route.length){ x.strokeStyle='#ff4fd8'; x.lineWidth=3; x.setLineDash([]); x.beginPath(); let p=toXY(S.lat,S.lon); x.moveTo(p[0],p[1]); for(const w of f.route.slice(f.leg)){ p=toXY(w.lat,w.lon); x.lineTo(p[0],p[1]); } x.stroke(); }
   // airports
@@ -44,6 +79,14 @@ function drawMap(opt,S,T){ const c=$('miniMap'), x=c.getContext('2d'), W=c.width
   // plane
   const [px,py]=toXY(S.lat,S.lon); x.save(); x.translate(px,py); x.rotate((S.d.att.hdg)*Math.PI/180); x.fillStyle='#fff'; x.strokeStyle='#000'; x.lineWidth=1.5; x.beginPath(); x.moveTo(0,-11); x.lineTo(2,-3); x.lineTo(10,2); x.lineTo(10,4); x.lineTo(2,2); x.lineTo(1.5,8); x.lineTo(4,10); x.lineTo(4,11.5); x.lineTo(0,10.5); x.lineTo(-4,11.5); x.lineTo(-4,10); x.lineTo(-1.5,8); x.lineTo(-2,2); x.lineTo(-10,4); x.lineTo(-10,2); x.lineTo(-2,-3); x.closePath(); x.fill(); x.stroke(); x.restore();
   // north + scale
-  x.fillStyle='rgba(0,0,0,.55)'; x.fillRect(W-24,4,20,20); x.fillStyle='#fff'; x.font='bold 13px system-ui'; x.fillText('N',W-14,19);
-  const sk=opt.mode==='kids'?10:(spanKm>600?200:spanKm>300?100:50), unit=opt.mode==='kids'?'km':'nm', skPx=(opt.mode==='kids'?sk:sk*1.852)/kmPerPx; x.fillStyle='rgba(0,0,0,.55)'; x.fillRect(4,H-20,skPx+36,16); x.fillStyle='#fff'; x.fillRect(8,H-11,skPx,3); x.font='11px system-ui'; x.textAlign='left'; x.fillText(sk+' '+unit,12+skPx,H-8); }
+  // map credits: OpenStreetMap's top left; Google's logo bottom left and its map data credit bottom right
+  let sy=H-20;
+  if(src==='osm'){ x.font='9px system-ui,sans-serif'; x.textAlign='left'; const at='© OpenStreetMap contributors', tw=x.measureText(at).width; x.fillStyle='rgba(255,255,255,.8)'; x.fillRect(0,0,tw+8,13); x.fillStyle='#222'; x.fillText(at,4,10); }
+  else if(src==='google'){ const a=FS.cz.mapCredits(z,Math.floor(cx/256),Math.floor(cy/256)); sy=H-38;
+    const lw=a&&a.logo?Math.round(a.logo.naturalWidth*13/a.logo.naturalHeight):0;
+    if(lw){ x.fillStyle='rgba(0,0,0,.5)'; x.fillRect(2,H-17,lw+6,16); x.drawImage(a.logo,5,H-15,lw,13); }
+    else { x.font='bold 10px system-ui,sans-serif'; x.textAlign='left'; x.fillStyle='rgba(0,0,0,.5)'; x.fillRect(2,H-17,76,16); x.fillStyle='#fff'; x.fillText('Google Maps',6,H-5); }
+    if(a&&a.text){ x.font='8.5px system-ui,sans-serif'; x.textAlign='right'; const tw=Math.min(W-lw-16,x.measureText(a.text).width); x.fillStyle='rgba(255,255,255,.8)'; x.fillRect(W-tw-6,H-13,tw+6,13); x.fillStyle='#222'; x.fillText(a.text,W-3,H-3.5,W-lw-16); } }
+  x.textAlign='center'; x.fillStyle='rgba(0,0,0,.55)'; x.fillRect(W-24,4,20,20); x.fillStyle='#fff'; x.font='bold 13px system-ui'; x.fillText('N',W-14,19);
+  const sk=opt.mode==='kids'?10:(spanKm>600?200:spanKm>300?100:50), unit=opt.mode==='kids'?'km':'nm', skPx=(opt.mode==='kids'?sk:sk*1.852)/kmPerPx; x.fillStyle='rgba(0,0,0,.55)'; x.fillRect(4,sy,skPx+36,16); x.fillStyle='#fff'; x.fillRect(8,sy+9,skPx,3); x.font='11px system-ui'; x.textAlign='left'; x.fillText(sk+' '+unit,12+skPx,sy+12); }
 })();

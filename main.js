@@ -50,8 +50,11 @@ function buildMenu(){
   $('depRwy').onchange=()=>{opt.depRwy=$('depRwy').value;preview();}; $('arrRwy').onchange=()=>{opt.arrRwy=$('arrRwy').value;preview();};
   $('start').onchange=()=>{opt.start=$('start').value;preview();}; $('tod').onchange=()=>{opt.tod=$('tod').value;W.setTime(opt.tod);summary();}; $('wx').onchange=()=>{opt.wx=$('wx').value;fillRwys(true);preview();};
   $('fly').onclick=startFlight;
-  const sc=$('scenery'), CZ=FS.cz; if(sc){ const ok=CZ&&CZ.supported(); sc.querySelector('option[value=real]').disabled=!ok; sc.value=ok&&CZ.on?'real':'classic';
-    sc.onchange=()=>{ const want=sc.value==='real'; const on=CZ.setEnabled(want); if(want&&!on){ sc.value='classic'; toast('Real-world scenery could not start on this computer.',5000); } else toast(on?'Real-world scenery on':'Classic scenery on'); }; }
+  const sc=$('scenery'), CZ=FS.cz; if(sc){ const ok=CZ&&CZ.supported(); sc.querySelectorAll('option[value=real],option[value=osm]').forEach(o=>o.disabled=!ok); sc.value=ok?W.sceneryValue():'classic';
+    sc.onchange=()=>{ const want=sc.value, got=CZ.setScenery(want); sc.value=got==='google'?'real':got;
+      if(want!=='classic'&&got==='classic')toast('Real-world scenery could not start on this computer.',5000);
+      else if(want==='real'&&got==='osm')toast('Photoreal 3D cities are not available right now, so you get standard 3D buildings.',5000);
+      else toast(got==='google'?'Photoreal 3D cities on':got==='osm'?'Standard 3D buildings on':'Classic scenery on'); }; }
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function loadTerrain(){ const l=[...new Set([opt.from,opt.to])]; FS.terrain.unloadExcept(l); l.forEach(ic=>FS.terrain.loadApt(ic)); }
@@ -102,7 +105,7 @@ function startFlightNow(ov){ if(typeof ov==='string'){ const keep=opt.start; opt
   sim.setup({mode:opt.mode,mini:opt.mode==='kids',scenic:opt.mode!=='study',from:opt.from,to:opt.to,depRwy:opt.depRwy,arrRwy:opt.arrRwy,start:opt.start,windDir:w.dir,windSpd:w.spd,gust:w.gust});
   sim.step(0.001); W.setOrigin(S.lat,S.lon); W.loadAirports([...new Set([opt.from,opt.to])]); loadTerrain(); W.setTime(opt.tod);
   addHoops();
-  state='flight'; $('menu').style.display='none'; $('hud').style.display='block'; setView(opt.start==='tod'?'chase':'cockpit');
+  state='flight'; document.body.classList.add('inflight'); $('menu').style.display='none'; $('hud').style.display='block'; setView(opt.start==='tod'?'chase':'cockpit');
   head={yaw:0,pitch:-7,fov:64}; S.events=[]; lastStepT=performance.now();
   FS.cockpit.mcdus.forEach(m=>{m.page=opt.mode==='study'&&opt.start==='cold'?'INIT':'F-PLN';m.sp='';});
   toast(opt.mode==='study'?'Expert mode. Tab opens the procedure checklist.':'Casual sim. Follow the prompts at the bottom.');
@@ -142,7 +145,7 @@ const PRESETS={1:{yaw:0,pitch:-7,fov:64},2:{yaw:40,pitch:-22,fov:34},3:{yaw:22,p
 const EYE=new THREE.Vector3(-0.53,0.20,0.08);
 function updateCamera(dt){
   const A=W.aircraft;
-  if(state==='menu'){ const t=performance.now()/1000*0.05; const p=A.position; camera.position.set(p.x+Math.sin(t)*48,p.y+6+Math.sin(t*0.7)*3,p.z+Math.cos(t)*48); camera.up.set(0,1,0); camera.lookAt(p.x,p.y+1,p.z); camera.fov=50; camera.near=0.5; camera.updateProjectionMatrix(); return; }
+  if(state==='menu'){ const t=performance.now()/1000*0.05; const p=A.position, sm=W.kids&&W.fgOn, r=sm?17:48, hy=sm?2.2:6; camera.position.set(p.x+Math.sin(t)*r,p.y+hy+Math.sin(t*0.7)*(sm?1:3),p.z+Math.cos(t)*r); camera.up.set(0,1,0); camera.lookAt(p.x,p.y+(sm?-1.4:1),p.z); camera.fov=50; camera.near=0.5; camera.updateProjectionMatrix(); return; }
   if(view==='cockpit'){
     A.updateMatrixWorld(); const eye=EYE.clone(); cockpitRoot.localToWorld(eye); camera.position.copy(eye);
     const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(head.pitch*DEG,-head.yaw*DEG,0,'YXZ')); camera.quaternion.copy(A.quaternion).multiply(q);
@@ -318,7 +321,7 @@ $('bPause').onclick=togglePause;
 setInterval(()=>{if(state==='flight')rateUI();},500);
 $('bSkip').onclick=()=>{$('bSkip').blur();skipToDescent();};
 $('bMenu').onclick=toMenu;
-function toMenu(){ state='menu'; document.body.classList.remove('kidsfly','kidfly2'); kidSay&&$('kidSay')&&($('kidSay').style.display='none'); TUT.on=false; TUT.render(); $('menu').style.display='grid'; $('hud').style.display='none'; $('report').style.display='none'; hideTip(); preview(); }
+function toMenu(){ state='menu'; document.body.classList.remove('kidsfly','kidfly2','inflight'); kidSay&&$('kidSay')&&($('kidSay').style.display='none'); TUT.on=false; TUT.render(); $('menu').style.display='grid'; $('hud').style.display='none'; $('report').style.display='none'; hideTip(); preview(); }
 
 function statusLine(){
   const d=S.d; if(!d)return; const a=d.att;

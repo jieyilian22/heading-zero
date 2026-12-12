@@ -19,7 +19,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 canvas#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none}
 #cz{position:fixed;inset:0;width:100vw;height:100vh;display:none}body.cesium #cz{display:block}
 #cz .cesium-widget,#cz canvas{width:100%!important;height:100%!important}
-#czCredits{position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:3;font-size:10px;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap;display:none;pointer-events:auto}#czCredits *{display:inline!important}body.cesium #dials{bottom:22px}body.cesium #czCredits{display:block}
+/* scenery credits (Google's logo and data providers must stay visible while its 3D tiles show): above the HUD and menu, in the scene area */
+#czCredits{position:fixed;left:6px;right:6px;bottom:2px;z-index:11;font-size:10px;line-height:17px;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000;white-space:normal;text-align:center;display:none;pointer-events:none}#czCredits *{display:inline!important}#czCredits .cesium-widget-credits{position:static!important;padding:0!important}#czCredits a{pointer-events:auto}body.cesium #czCredits{display:block}
+/* --crx = extra credit lines when the credits wrap (set by cesiumworld.js), so the dials and tips move up instead of being covered */
+body.cesium #dials{bottom:calc(22px + var(--crx,0px))}body.cesium.dials #helper{bottom:calc(150px + var(--crx,0px))}body.cesium.dials.kidsfly #navGuide{bottom:calc(150px + var(--crx,0px))}
+body:not(.inflight) #czCredits{left:476px}body.flypad #czCredits{right:232px}
+body>.cesium-credit-lightbox-overlay{position:fixed!important;z-index:40!important}
 #sceneryRow{display:flex;align-items:center;gap:10px;margin-top:10px}#sceneryRow select{flex:1;max-width:340px}
 #czCredits a{color:#cfe}#czCredits img{height:16px;vertical-align:middle}#czCredits .cesium-credit-lightbox-overlay{display:none}
 body.dials #czCredits{bottom:4px}
@@ -144,7 +149,7 @@ body.tutdim #hud::before{content:"";position:absolute;inset:0;background:rgba(0,
 .card .btns button.pri{background:var(--g);color:#031;border:0;font-weight:700}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px}.keys span:nth-child(odd){font-family:"B612 Mono",monospace;color:var(--c);white-space:nowrap}
 .grade{font-size:44px;line-height:1;color:var(--g);margin:6px 0}
-@media(max-width:820px){#menu{grid-template-columns:1fr}#brief{height:auto;max-height:100vh;background:rgba(9,12,15,.94)}h1{font-size:32px}#flow{width:min(330px,80vw)}}
+@media(max-width:820px){#menu{grid-template-columns:1fr}#brief{height:auto;max-height:100vh;background:rgba(9,12,15,.94);padding-bottom:44px}h1{font-size:32px}#flow{width:min(330px,80vw)}body:not(.inflight) #czCredits{left:6px}}
 #dials{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:none;gap:6px;pointer-events:none;z-index:2}
 #dials .dial{display:flex;flex-direction:column;align-items:center;gap:1px}#dials canvas{width:min(108px,12vw);height:min(108px,12vw);filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))}
 #dials span{font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000;letter-spacing:.04em}
@@ -163,7 +168,7 @@ body:not(.cockpitview) #bSimple{display:none!important}
 <div id="menu">
   <section id="brief" aria-label="Flight briefing">
     <h1>Heading <span>Zero</span></h1>
-    <p class="sub">Fly the A320neo over the real world: satellite imagery, terrain and 3D buildings, real airports and landmarks, and a clickable flight deck. Explore a city and Casual now, Expert coming soon.</p>
+    <p class="sub">Fly the A320neo over the real world: photoreal 3D cities, real airports and landmarks, and a clickable flight deck. Explore a city and Casual now, Expert coming soon.</p>
     <h2>How do you want to fly?</h2>
     <div class="seg" id="modeSeg">
       <button data-v="kids" aria-pressed="false"><b>Explore a city</b><small>Start in the air over a city and fly a small plane around its landmarks. Simple controls, for all ages. You can't crash.</small></button>
@@ -194,9 +199,9 @@ body:not(.cockpitview) #bSimple{display:none!important}
     <button id="fly">Fly</button>
     <button id="tutBtn" class="sec">New to flying? Fly your first flight with help</button>
     </div>
-    <p class="note" id="sceneryRow"><label for="scenery">Scenery</label> <select id="scenery"><option value="real">Real world: satellite imagery and 3D buildings</option><option value="classic">Classic: lighter, for older computers</option></select></p>
+    <p class="note" id="sceneryRow"><label for="scenery">Scenery</label> <select id="scenery"><option value="real">Real world: photoreal 3D cities (Google)</option><option value="osm">Real world: satellite imagery and simple 3D buildings</option><option value="classic">Classic: lighter, for older computers</option></select></p>
     <p class="note normalUI">Desktop with keyboard and mouse recommended. Gamepads work too. Press <span class="kbd">H</span> in flight for all controls, <span class="kbd">L</span> toggles landmark labels.</p>
-    <p class="note">Aircraft model: A320neo from the FlightGear A320 Family project (legoboyvdlp/A320-family), GPL-2.0, shown in a generic livery. This game is open source under the GPL; see <a href="models/fg-a320neo/LICENSE-GPL2.txt" target="_blank">licence</a>. Real-world scenery: CesiumJS and Cesium ion (Cesium World Terrain, Bing Maps imagery, Cesium OSM Buildings from © OpenStreetMap contributors). Classic scenery: Natural Earth, AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1 and others), NASA Blue Marble. Airports: OurAirports.</p>
+    <p class="note">Aircraft model: A320neo from the FlightGear A320 Family project (legoboyvdlp/A320-family), GPL-2.0, shown in a generic livery. This game is open source under the GPL; see <a href="models/fg-a320neo/LICENSE-GPL2.txt" target="_blank">licence</a>. Real-world scenery: CesiumJS and Cesium ion (Google Photorealistic 3D Tiles, Cesium World Terrain, Bing Maps imagery, Cesium OSM Buildings from © OpenStreetMap contributors). Mini-map: Google Maps with the photoreal cities, otherwise © OpenStreetMap contributors. Classic scenery: Natural Earth, AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1 and others), NASA Blue Marble. Airports: OurAirports.</p>
   </section>
   <div></div>
 </div>

@@ -24,6 +24,7 @@ let GLOW;
 /* ---------- init ---------- */
 W.init=function(canvasEl){
   const czOn=FS.cz&&FS.cz.init(document.getElementById('cz'),document.getElementById('czCredits'),(on,why)=>W.setCesium(on,why)); W.cz=!!czOn; if(W.cz)document.body.classList.add('cesium');
+  if(FS.cz)FS.cz.onKind=()=>{ const sel=document.getElementById('scenery'); if(sel)sel.value=W.sceneryValue(); if(FS.toast)FS.toast('Photoreal 3D cities are not available right now, so you are flying with standard 3D buildings.',6000); };
   renderer=new THREE.WebGLRenderer({canvas:canvasEl,antialias:true,logarithmicDepthBuffer:true,alpha:!!(FS.cz&&FS.cz.supported())});
   renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputEncoding=THREE.sRGBEncoding;
@@ -47,7 +48,9 @@ W.init=function(canvasEl){
   window.addEventListener('resize',W.resize); W.resize();
   return {scene,renderer};
 };
-W.setCesium=function(on,why){ W.cz=!!on; document.body.classList.toggle('cesium',W.cz); const sel=document.getElementById('scenery'); if(sel)sel.value=W.cz?'real':'classic'; W.setTime(W.todKey||'day'); if(!W.cz&&why&&why!=='user'&&FS.toast)FS.toast('Real-world scenery is not available right now, so you are flying over the classic scenery.',6000); if(W.cz)W.landmarkTick&&W.landmarkTick(W.aircraft.position,true); };
+// Menu value for what is shown: 'real' (photoreal Google cities), 'osm' (standard 3D buildings) or 'classic'.
+W.sceneryValue=function(){ const CZ=FS.cz; return !W.cz||!CZ?'classic':CZ.kind==='osm'?'osm':'real'; };
+W.setCesium=function(on,why){ W.cz=!!on; document.body.classList.toggle('cesium',W.cz); const sel=document.getElementById('scenery'); if(sel)sel.value=W.sceneryValue(); W.setTime(W.todKey||'day'); if(!W.cz&&why&&why!=='user'&&FS.toast)FS.toast('Real-world scenery is not available right now, so you are flying over the classic scenery.',6000); if(W.cz)W.landmarkTick&&W.landmarkTick(W.aircraft.position,true); };
 W.resize=function(){ if(!renderer)return; renderer.setSize(window.innerWidth,window.innerHeight,false); };
 
 /* ---------- time of day ---------- */
@@ -140,37 +143,17 @@ W.scatterTick=function(ap){ const T=FS.terrain; if(!T||!T.ready)return; if(!scat
   if(agl>6000)return; if(T.version!==scatC.ver||Math.abs(origin.lat-scatC.lat)>1e-9||Math.abs(origin.lon-scatC.lon)>1e-9||Math.hypot(ap.x-scatC.x,ap.z-scatC.z)>1500||W.scatterDirty){ W.scatterDirty=false; const cx=Math.round(ap.x/500)*500, cz=Math.round(ap.z/500)*500; rebuildScatter(cx,cz); scatC={x:cx,z:cz,ver:T.version,lat:origin.lat,lon:origin.lon}; } };
 
 
-/* ---------- kids cartoon plane ---------- */
-let cartoon=null;
-function makeCartoon(){ const g=new THREE.Group(); g.name='cartoon'; const M=(c,sh)=>new THREE.MeshPhongMaterial({color:c,shininess:sh||60});
-  const body=M(0x3aa0ff), wing=M(0xffc93a), tail=M(0xff5a4e), white=M(0xffffff,90), dark=M(0x1b2433);
-  const fus=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.4,22,20),body); fus.rotation.x=Math.PI/2; fus.position.z=1; g.add(fus);
-  { const n=new THREE.Mesh(new THREE.SphereGeometry(3.4,20,14),body); n.position.z=-10; g.add(n); const t=new THREE.Mesh(new THREE.SphereGeometry(3.4,20,14),body); t.position.z=12; g.add(t); }
-  for(const s of [-1,1]){ const eye=new THREE.Mesh(new THREE.SphereGeometry(1.25,16,12),white); eye.position.set(s*1.35,1.5,-12.2); eye.scale.z=0.6; g.add(eye); const pu=new THREE.Mesh(new THREE.SphereGeometry(0.6,12,10),dark); pu.position.set(s*1.25,1.45,-12.95); g.add(pu); const sh=new THREE.Mesh(new THREE.SphereGeometry(0.2,8,6),white); sh.position.set(s*1.05,1.75,-13.25); g.add(sh); }
-  const smile=new THREE.Mesh(new THREE.TorusGeometry(1.4,0.22,8,20,Math.PI),dark); smile.rotation.set(0,0,Math.PI); smile.position.set(0,-0.6,-12.95); g.add(smile);
-  for(const s of [-1,1]){ const cheek=new THREE.Mesh(new THREE.SphereGeometry(0.55,10,8),M(0xff8fb1)); cheek.position.set(s*2.4,-0.3,-12.2); cheek.scale.z=0.4; g.add(cheek); }
-  const wg=new THREE.BoxGeometry(30,0.9,6); const w=new THREE.Mesh(wg,wing); w.position.set(0,-1.2,0); g.add(w);
-  for(const s of [-1,1]){ const tip=new THREE.Mesh(new THREE.SphereGeometry(1.4,12,10),tail); tip.position.set(s*15,-1.2,0); tip.scale.set(0.7,0.7,2.2); g.add(tip);
-    const eng=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.3,4.5,16),white); eng.rotation.x=Math.PI/2; eng.position.set(s*7,-2.8,-1); g.add(eng); const fan=new THREE.Mesh(new THREE.CircleGeometry(1.25,16),dark); fan.position.set(s*7,-2.8,-3.3); fan.rotation.y=Math.PI; g.add(fan); }
-  const hs=new THREE.Mesh(new THREE.BoxGeometry(12,0.7,3.5),wing); hs.position.set(0,0.6,12.5); g.add(hs);
-  const vs=new THREE.Mesh(new THREE.BoxGeometry(0.8,7,5),tail); vs.position.set(0,4.5,12.2); vs.rotation.x=-0.35; g.add(vs);
-  const star=new THREE.Mesh(new THREE.CircleGeometry(1.4,5),M(0xffffff)); star.position.set(0.45,5,12.4); star.rotation.y=Math.PI/2; g.add(star); const star2=star.clone(); star2.position.x=-0.45; star2.rotation.y=-Math.PI/2; g.add(star2);
-  const wh=M(0x222222), hub=M(0xd8dde3), doorM=M(0x2f86d8); const gearG=new THREE.Group(); gearG.userData.legs=[];
-  for(const p of [[-2.3,1,-1],[2.3,1,1],[0,-8,0]]){ const piv=new THREE.Group(); piv.position.set(p[0],-2.6,p[1]); const t=new THREE.Mesh(new THREE.CylinderGeometry(1,1,0.8,16),wh); t.rotation.z=Math.PI/2; t.position.y=-2.1; piv.add(t); const hc=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,0.85,10),hub); hc.rotation.z=Math.PI/2; hc.position.y=-2.1; piv.add(hc);
-    const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.28,2.1,8),white); leg.position.y=-1.05; piv.add(leg); gearG.add(piv);
-    const door=new THREE.Mesh(new THREE.BoxGeometry(p[2]?1.6:1.4,0.16,3.2),doorM); door.position.set(p[0]+(p[2]||0)*0.9,-3.2,p[1]); gearG.add(door);
-    gearG.userData.legs.push({piv,door,side:p[2],x:p[0]}); }
-  g.add(gearG); g.userData.gear=gearG;
-  g.position.y=1.7; return g; }
 let fg=null, mini=null;
-function attachFG(root){ const A=W.aircraft; const keep=new Set(); A.traverse(o=>{ if(o.name==='cockpit'||o===cartoon)o.traverse(c=>keep.add(c)); });
+function attachFG(root){ const A=W.aircraft; const keep=new Set(); A.traverse(o=>{ if(o.name==='cockpit')o.traverse(c=>keep.add(c)); });
   A.traverse(o=>{ if(o.isMesh&&!keep.has(o))o.visible=false; }); fg=root; A.add(fg);
   mini=fg.clone(); mini.name='fgMini'; const k=0.307; mini.scale.setScalar(k); mini.position.copy(fg.position).multiplyScalar(k); mini.position.y-=3.5*(1-k); mini.visible=false; A.add(mini);
-  if(cartoon)cartoon.visible=false; W.fgOn=true; if(W.tod)fgEnv(W.tod); }
+  W.fgOn=true; if(W.tod)fgEnv(W.tod); }
 function fgEnv(t){ if(fg&&renderer)FS.fgPlane.envFor(renderer,t.top,t.night?0x0c1628:t.hor,t.night?0x05070a:0x4d5a44); }
-W.setKids=function(on){ W.kids=on; if(fg){ if(mini)mini.visible=false; return; } if(on&&!cartoon){ cartoon=makeCartoon(); W.aircraft.add(cartoon); } if(cartoon)cartoon.visible=false; };
-function kidsVisibility(ext){ const A=W.aircraft; if(fg){ fg.visible=false; mini.visible=ext; FS.fgPlane.animate(mini,S.gearPos,S.eng[0]&&S.eng[0].n1,S.eng[1]&&S.eng[1].n1,W._dt||0); return; } for(const c of A.children){ if(c===cartoon||c.name==='cockpit'||c.isLight||c.isSprite||c.isPoints||c.type==='Object3D')continue; c.visible=false; } if(cartoon){ cartoon.visible=ext; const gp=S.gearPos, G=cartoon.userData.gear; G.visible=true; const fold=1-gp, door=Math.min(1,Math.min(gp,1-gp)*4+(gp>0.02&&gp<0.98?0.6:0));
-    for(const L of G.userData.legs){ if(L.side){ L.piv.rotation.z=-L.side*fold*Math.PI/2*0.96; L.door.rotation.z=L.side*door*1.2; L.door.position.y=-3.2-door*0.6; } else { L.piv.rotation.x=-fold*Math.PI/2*0.96; L.door.rotation.x=door*1.1; L.door.position.y=-3.2-door*0.5; } L.piv.visible=gp>0.03; L.door.visible=gp<0.97&&gp>0.03; } } }
+// Explore a city flies a small copy of the FlightGear A320neo. Until that model has loaded (or if it can't),
+// the simple built-in A320 model is shown at full size.
+W.setKids=function(on){ W.kids=on; if(mini)mini.visible=false; };
+function kidsVisibility(ext){ if(fg){ fg.visible=false; mini.visible=ext; FS.fgPlane.animate(mini,S.gearPos,S.eng[0]&&S.eng[0].n1,S.eng[1]&&S.eng[1].n1,W._dt||0); return; }
+  const b=W.aircraft.getObjectByName('body'); if(b)b.visible=ext; }
 
 /* ---------- floating origin ---------- */
 W.setOrigin=function(lat,lon){ origin.lat=lat;origin.lon=lon; for(const k in airportGroups)placeAirport(airportGroups[k]); };
@@ -411,7 +394,7 @@ W.update=function(camera,dt,view){ W._dt=dt;
   // PAPI colours
   for(const k in airportGroups){ const g=airportGroups[k]; for(const p of g.userData.papi){ _v.copy(camera.position).sub(g.position).sub(p.pos); const h=_v.y; const horiz=Math.max(1,Math.hypot(_v.x,_v.z)); const ang=Math.atan2(h,horiz)/DEG; const ahead=_v.dot(p.dir)<0; for(const u of p.units){ const white=ang>u.angle; const col=white?0xffffff:0xff2a1a; u.mesh.material.color.set(col); u.sprite.material.color.set(col); u.sprite.visible=ahead&&horiz<15000; } } }
   // exterior visibility
-  const ext=view!=='cockpit'; if(fg){ fg.visible=!W.kids; if(!W.kids){ FS.fgPlane.setExterior(fg,ext); FS.fgPlane.animate(fg,S.gearPos,S.eng[0]&&S.eng[0].n1,S.eng[1]&&S.eng[1].n1,dt); } if(mini&&!W.kids)mini.visible=false; } else A.getObjectByName('body').visible=ext; if(FS.cockpit&&FS.cockpit.root)FS.cockpit.root.visible=!ext; if(W.kids)kidsVisibility(ext); else if(cartoon)cartoon.visible=false;
+  const ext=view!=='cockpit'; if(fg){ fg.visible=!W.kids; if(!W.kids){ FS.fgPlane.setExterior(fg,ext); FS.fgPlane.animate(fg,S.gearPos,S.eng[0]&&S.eng[0].n1,S.eng[1]&&S.eng[1].n1,dt); } if(mini&&!W.kids)mini.visible=false; } else A.getObjectByName('body').visible=ext; if(FS.cockpit&&FS.cockpit.root)FS.cockpit.root.visible=!ext; if(W.kids)kidsVisibility(ext);
 };
 function tintGround(gx,gz){
   const g=ground.geometry, p=g.attributes.position, c=g.attributes.color; const n1=(x,z)=>Math.sin(x*0.00011+1.3)*Math.cos(z*0.00013+0.4)+Math.sin(x*0.00031+z*0.00027)*0.5+Math.sin(x*0.0009-z*0.0007)*0.25;
@@ -419,15 +402,16 @@ function tintGround(gx,gz){
   c.needsUpdate=true;
 }
 // Real-world scenery: Cesium has the ground, buildings and sky, so most of the classic world is hidden while
-// drawing. Kept: the plane, Explore hoops, PAPI lights, runway lights from dusk, and landmarks that OSM
-// buildings don't model (bridges, the London Eye, statues, signs).
+// drawing. Kept: the plane, Explore hoops, PAPI lights, runway lights from dusk, and, over the standard OSM
+// buildings only, landmarks they don't model (bridges, the London Eye, statues, signs). Google's photoreal
+// cities have the real ones, so all landmark models are hidden there (their labels stay).
 const CZ_KEEP={archbridge:1,suspbridge:1,cablebridge:1,towerbridge:1,wheel:1,liberty:1,christ:1,hollywood:1,atomium:1};
 const czHid=[];
 W.render=function(camera){
   if(W.cz&&FS.cz.on){ FS.cz.render(camera,W.aircraft,S); if(!W.cz){ renderer.render(scene,camera); return; }
-    const lowLight=!!(FS.night||W.todKey==='dusk'); czHid.length=0;
+    const lowLight=!!(FS.night||W.todKey==='dusk'), g3d=FS.cz.g3d; czHid.length=0;
     for(const c of scene.children){ if(c===W.aircraft||c.isLight||!c.visible)continue;
-      const lm=c.userData&&c.userData.l; if(lm&&CZ_KEEP[lm.t])continue;
+      const lm=c.userData&&c.userData.l; if(lm&&CZ_KEEP[lm.t]&&!g3d)continue;
       if(c.userData&&c.userData.ap&&airportGroups[c.userData.ap.icao]===c){ for(const k of c.children){ const z=k.userData.cz; if(k.visible&&!k.userData.hoop&&z!=='keep'&&!(z==='lowlight'&&lowLight)){k.visible=false;czHid.push(k);} } continue; }
       if(c.type==='Object3D'&&!c.children.length)continue; c.visible=false; czHid.push(c); }
     const f=scene.fog, fn=f.near, ff=f.far; f.near=1e9; f.far=2e9; renderer.render(scene,camera); f.near=fn; f.far=ff; for(const o of czHid)o.visible=true; return; }
