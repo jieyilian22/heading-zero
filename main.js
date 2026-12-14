@@ -690,14 +690,14 @@ function qrcData(ph){ const nu=noseUpKey(), nd=nu==='↑'?'↓':'↑', vr=S.fms&
   return {t:'LANDING',cols:[['CONFIGURE',[['F','Flaps',1],['G','Gear down',1],['K','Speed brake']]],['TOUCHDOWN',[['S','Idle'],[nu,'Flare'],['Space','Brakes',0,1],['U','Reverse']]]],tip:`Flaps and gear down by 10 nm. Idle at 20 ft, a little <b>${nu}</b>, then hold <b>Space</b>.`}; }
 function qrcPhase(){ if(opt.mode==='kids')return 'explore'; const p=S.fms&&S.fms.phase||'PREFLIGHT'; if(p==='PREFLIGHT'||p==='TAKEOFF')return 'takeoff'; if(p==='CLIMB'||p==='CRUISE')return 'cruise'; return 'landing'; }
 function qrcShow(ph,o){ o=o||{}; const r=$('report'),c=$('reportCard'); c.className='card qrcCard'; const d=qrcData(ph);
-  const key=([k,n,hl,w])=>`<div class="k${hl?' hl':''}"><b class="${w||k.length>2?'w':''}">${esc(k)}</b><span>${esc(n)}</span></div>`;
+  let hn=0; const key=([k,n,hl,w])=>`<div class="k${hl?' hl':''}" style="--n:${hl?hn++:0}"><b class="${w||k.length>2?'w':''}">${esc(k)}</b><span>${esc(n)}</span></div>`;
   const tabs=ph==='explore'?'':`<div class="tabs">${QRC_ORDER.map((p,i)=>`<button data-p="${p}" aria-pressed="${p===ph}">${i+1} ${p.toUpperCase()}</button>`).join('')}</div>`;
-  c.innerHTML=`<div class="qrc"><div class="top"><div><small>QUICK REFERENCE · A320NEO</small><h2>${d.t}</h2></div>${tabs}</div>
+  c.innerHTML=`<div class="qrc"><div class="top"><div><small>QUICK REFERENCE HANDBOOK · A320NEO</small><h2>${d.t}</h2></div>${tabs||`<div class="pg">QRH ${ph==='explore'?'0.01':''}<br>REV 01</div>`}</div>
    <div class="grp">${d.cols.map(([h,ks])=>`<div class="col"><small>${h}</small><div class="kr">${ks.map(key).join('')}</div></div>`).join('')}</div>
    <div class="tip"><i>TIP</i><div>${d.tip}</div></div>
    <div class="ft"><span>${o.brief?'Any key to start':'H opens this card · any key closes'}</span><span style="display:flex;gap:8px">${o.brief?'':'<button id="qrcAll">All controls</button>'}<button class="pri" id="tkGo">${o.brief?(ph==='explore'?'FLY':'Got it'):'Close'}</button></span></div></div>`;
-  r.style.display='grid'; if(o.pause)S.paused=true;
-  const go=()=>{ r.style.display='none'; c.className='card'; if(o.pause){ S.paused=false; lastStepT=performance.now(); } canvasEl.focus&&canvasEl.focus(); o.after&&o.after(); };
+  r.style.display='grid'; r.classList.add('qrcOn'); if(o.pause)S.paused=true;
+  const go=()=>{ r.style.display='none'; r.classList.remove('qrcOn'); c.className='card'; if(o.pause){ S.paused=false; lastStepT=performance.now(); } canvasEl.focus&&canvasEl.focus(); o.after&&o.after(); };
   $('tkGo').onclick=go; $('tkGo').focus(); $('tkGo').onkeydown=e=>{e.preventDefault();go();};
   c.querySelectorAll('.tabs button').forEach(b=>b.onclick=e=>{ e.stopPropagation(); qrcShow(b.dataset.p,o); });
   if($('qrcAll'))$('qrcAll').onclick=()=>{ go(); $('help').style.display='grid'; }; }
