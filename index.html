@@ -8,6 +8,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&family=Exo+2:ital,wght@1,900&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"Chakra Petch";font-weight:500 700;src:url(fonts/chakra-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Michroma";src:url(fonts/michroma.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Share Tech Mono";src:url(fonts/sharetechmono.woff2) format("woff2");font-display:swap}
+
 /* VOICE: a flight deck at night: calm, precise, technical, every label earns its place.
    IDEA: the menu behaves like an airline flight briefing on a glass display unit.
    PICTURE: the live 3D A320neo on the departure runway fills the screen behind the briefing.
@@ -115,7 +119,7 @@ body.title #title{display:block}
 /* ---------- departures (mode select): an airport gate at dusk, the menu is the departures board ---------- */
 #dep{position:fixed;inset:0;z-index:20;display:none;overflow:hidden;background:linear-gradient(#0c1634 0%,#2b2754 30%,#7a3f5c 47%,#d4693d 58%,#f0a860 62%,#1a1c24 62.1%,#101217 100%);font-family:"B612",system-ui,sans-serif}
 body.dep #dep{display:block}
-#dep.live{background:transparent}#dep.live>.hills,#dep.live>.glow,#dep.live>.lead,#dep.live>.term,#dep.live>.plane{display:none}#dep.live .glass{display:block}#dep.live::before{content:"";position:absolute;inset:0;z-index:-1;background:#02060e;pointer-events:none;animation:livein 1.6s 1.2s ease-out forwards}@keyframes livein{to{opacity:0;visibility:hidden}}body:not(.cesium) #dep.live::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;backdrop-filter:blur(5px) brightness(.55) saturate(.8)}
+#dep.live{background:transparent}#dep.live>.hills,#dep.live>.glow,#dep.live>.lead,#dep.live>.term,#dep.live>.plane{display:none}#dep.live .glass{display:block}#dep.live::before{content:"";position:absolute;inset:0;z-index:-1;background:#02060e;pointer-events:none;animation:livein 1.6s 1.2s ease-out forwards}@keyframes livein{to{opacity:0;visibility:hidden}}body:not(.cesium) #dep .scan{position:absolute;inset:0;pointer-events:none;backdrop-filter:blur(5px) brightness(.55) saturate(.8)}
 #dep .glass{position:absolute;inset:0;pointer-events:none;display:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.035) 38%,transparent 46%,transparent 62%,rgba(255,255,255,.025) 68%,transparent 74%),radial-gradient(ellipse 90% 80% at 60% 50%,transparent 50%,rgba(0,0,0,.55))}body.dep #menu{display:none!important}
 #dep .hills{position:absolute;left:0;right:0;top:calc(62% - 70px);height:70px;background:linear-gradient(transparent,rgba(30,24,40,.9));clip-path:polygon(0 60%,6% 40%,10% 55%,22% 30%,24% 52%,40% 45%,41% 18%,42% 18%,43% 45%,60% 50%,75% 36%,88% 52%,100% 44%,100% 100%,0 100%)}
 #dep .glow{position:absolute;left:0;right:0;top:62%;bottom:0;background:linear-gradient(rgba(240,168,96,.16),transparent 35%)}
@@ -126,64 +130,54 @@ body.dep #dep{display:block}
 #dep .plane .bridge{position:absolute;left:83%;top:30%;width:calc(8vw + 30%);height:14%;background:repeating-linear-gradient(90deg,#4b5266 0 14px,#3a4052 14px 17px);border-top:3px solid #5d6479;box-shadow:0 8px 14px rgba(0,0,0,.5)}
 #dep .plane .leg{position:absolute;left:96%;top:44%;width:8px;height:36%;background:#2a2e3a}
 #dep .plane .shadow{position:absolute;left:10%;right:4%;bottom:-3%;height:9%;border-radius:50%;background:radial-gradient(rgba(0,0,0,.55),transparent 70%)}
-#board{--cw:17px;--chh:28px;--fs:18px;position:absolute;left:clamp(14px,3vw,48px);top:clamp(14px,5vh,48px);width:min(668px,calc(100vw - 28px));padding:10px;border-radius:12px;font-family:"B612 Mono",monospace;color:#f2efe4;
- background:radial-gradient(circle at 14px 14px,#9aa0aa 0 2px,#3b3f47 2.5px 4px,transparent 4.5px),radial-gradient(circle at calc(100% - 14px) 14px,#9aa0aa 0 2px,#3b3f47 2.5px 4px,transparent 4.5px),radial-gradient(circle at 14px calc(100% - 14px),#9aa0aa 0 2px,#3b3f47 2.5px 4px,transparent 4.5px),radial-gradient(circle at calc(100% - 14px) calc(100% - 14px),#9aa0aa 0 2px,#3b3f47 2.5px 4px,transparent 4.5px),repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px),linear-gradient(160deg,#4a4e57,#25272d 35%,#33363d 60%,#1c1e22);
- box-shadow:0 30px 60px rgba(0,0,0,.65),0 8px 18px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.25),inset 0 -2px 0 rgba(0,0,0,.5);animation:bdin .7s cubic-bezier(.2,.9,.3,1) both}
-@keyframes bdin{from{opacity:0;transform:translateY(-14px) scale(.98)}}
-#board::after{content:"";position:absolute;inset:10px;border-radius:5px;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,.04) 30%,transparent 30.5%,transparent 72%,rgba(255,255,255,.03) 72.5%,transparent 88%)}
-#board>*{position:relative}
-#board .hd,#board .cols,#depRows,#board .ft{background:#0b0b0c}
-#board .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-radius:5px 5px 0 0;box-shadow:inset 0 3px 8px rgba(0,0,0,.9);border-bottom:2px solid #000}
-#board .hd b{display:flex;align-items:center;gap:12px;font:700 25px/1 "B612",sans-serif;letter-spacing:8px;color:#fff;text-shadow:0 0 10px rgba(255,255,255,.25)}
-#board .hd b::before{content:"";width:30px;height:30px;border-radius:6px;background:#ffc21a;box-shadow:0 0 14px rgba(255,194,26,.5);-webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 1.5c.8 0 1.3.9 1.3 2v5.4l8.4 4.7v2l-8.4-2.5v4.9l2.4 1.8v1.6L12 20.5l-3.7.9v-1.6l2.4-1.8V15l-8.4 2.5v-2l8.4-4.7V3.5c0-1.1.5-2 1.3-2z'/></svg>") center/80% no-repeat,linear-gradient(#000,#000);-webkit-mask-composite:xor;mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 1.5c.8 0 1.3.9 1.3 2v5.4l8.4 4.7v2l-8.4-2.5v4.9l2.4 1.8v1.6L12 20.5l-3.7.9v-1.6l2.4-1.8V15l-8.4 2.5v-2l8.4-4.7V3.5c0-1.1.5-2 1.3-2z'/></svg>") center/80% no-repeat exclude,linear-gradient(#000,#000);transform:rotate(45deg)}
-#board .hd span{font-size:14px;color:#ffc21a;letter-spacing:2px;padding:6px 10px;background:linear-gradient(#1d1e20 0 49%,#000 49% 52%,#151617 52%);border-radius:3px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
-#board .cols,#board .row{display:grid;grid-template-columns:14px max-content max-content max-content max-content;column-gap:12px;align-items:center}
-#board .cols{padding:7px 14px 6px;font-size:10.5px;color:#c9d6ea;letter-spacing:3px;background:linear-gradient(#17325f,#10244a);border-top:1px solid #000;border-bottom:1px solid #000}
-#board .cols div:nth-child(1){grid-column:2/3;width:calc(5*(var(--cw) + 2px))}#board .cols div:nth-child(2){width:calc(14*(var(--cw) + 2px))}#board .cols div:nth-child(3){width:calc(2*(var(--cw) + 2px))}
-#depRows{padding:4px 0}
-#board .row{width:100%;padding:6px 14px;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer;min-height:44px;border-bottom:2px solid #18191c;box-shadow:0 1px 0 rgba(255,255,255,.04);transition:background .2s}
-#board .row:last-child{border-bottom:0}
-#board .row:disabled{cursor:default}#board .row:disabled .ch{color:#77715f}
-#board .row .ar{width:0;height:0;border:7px solid transparent;border-left:10px solid #ffc21a;opacity:0;filter:drop-shadow(0 0 6px #ffb000)}
-#board .row.on{background:linear-gradient(90deg,rgba(255,180,0,.20),rgba(255,180,0,.04) 60%,transparent)}
-#board .row.on .ar{opacity:1;animation:blink 1s steps(2) infinite}
-#board .row:focus-visible{outline:2px solid #ffc21a;outline-offset:-2px}
-#board .fl{display:inline-flex;gap:2px}
-#board .ch{display:inline-block;width:var(--cw);height:var(--chh);font:700 var(--fs)/var(--chh) "B612 Mono",monospace;text-align:center;color:#f2efe4;border-radius:2px;background:linear-gradient(#2a2b2e 0,#1d1e20 48%,#000 48%,#000 52%,#18191b 52%,#111214);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 1px 2px rgba(0,0,0,.9);text-shadow:0 1px 0 #000;transform-origin:50% 50%}
-#board .row.on .ch{color:#fff}
-#board .st .ch{color:#ffc21a}#board .st.go .ch{color:#62ff8e;text-shadow:0 0 8px rgba(80,255,130,.6)}#board .st.soon .ch{color:#9b9b95}
-#board .row.on .st.go .fl{animation:blink 1.4s steps(2) 1s infinite}
-@keyframes blink{50%{opacity:.25}}
-#board .flip .ch{animation:chflip .42s var(--d) cubic-bezier(.3,.6,.4,1) both}
-@keyframes chflip{0%{transform:perspective(160px) rotateX(-90deg);filter:brightness(2.2)}45%{transform:perspective(160px) rotateX(28deg)}70%{transform:perspective(160px) rotateX(-10deg)}100%{transform:none}}
-#board .ft{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:0 0 5px 5px;border-top:2px solid #000;font-size:11.5px;color:#9aa3b2;letter-spacing:2px;box-shadow:inset 0 -3px 8px rgba(0,0,0,.9)}
-#board .ft .kc,.kc3{display:inline-block;min-width:24px;padding:4px 7px 5px;font:700 11px/1 "B612",sans-serif;letter-spacing:0;text-align:center;color:#1b2230;border-radius:5px;background:linear-gradient(#f3f5f9,#c8ced9);box-shadow:inset 0 -3px 0 #98a1b1,inset 0 1px 0 #fff,0 2px 0 #3e4450,0 3px 6px rgba(0,0,0,.6)}
-#board .ft .sp{flex:1}#board .ft .led{width:8px;height:8px;border-radius:50%;background:#62ff8e;box-shadow:0 0 8px #62ff8e;animation:blink 2s steps(2) infinite}
-#acars{position:absolute;left:clamp(14px,3vw,48px);bottom:clamp(14px,5vh,48px);width:min(420px,calc(100vw - 28px));padding:20px 24px 22px;color:#34322c;font-family:"B612 Mono",monospace;font-size:13.5px;line-height:1.55;white-space:pre-line;transform:rotate(-1.2deg);filter:drop-shadow(0 16px 18px rgba(0,0,0,.55)) drop-shadow(0 2px 2px rgba(0,0,0,.4));text-shadow:0 0 .6px rgba(52,50,44,.6);animation:slip .6s .2s cubic-bezier(.2,.9,.3,1) both}
-@keyframes slip{from{opacity:0;transform:rotate(-1.2deg) translateY(30px)}}
-#acars::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(0,0,0,.06),transparent 8%,transparent 85%,rgba(0,0,0,.09)),linear-gradient(rgba(255,255,255,.5),transparent 30%),url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .3  0 0 0 0 .25  0 0 0 .11 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"),#f3efe3;
- -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/10px 51% repeat-x,conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/10px 51% repeat-x;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/10px 51% repeat-x,conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/10px 51% repeat-x}
-#acars .t{display:flex;align-items:center;gap:8px;font-size:11px;color:#6a6458;letter-spacing:2px;padding-bottom:6px;border-bottom:1px dashed #a49d8c}
-#acars .t::after{content:"";flex:1;height:8px;background:repeating-linear-gradient(90deg,#4a463d 0 1px,transparent 1px 3px,#4a463d 3px 5px,transparent 5px 6px,#4a463d 6px 7px,transparent 7px 10px);opacity:.6}
-#acars .h{font-size:18px;font-weight:700;margin:8px 0 2px;letter-spacing:1px;color:#1f1d19}
-#acars .go{color:#9a4a00;margin-top:8px;padding-top:6px;border-top:1px dashed #a49d8c;font-weight:700}
-#acars .go::after{content:"_";animation:blink 1s steps(2) infinite}
-#stub{position:absolute;right:clamp(14px,3vw,40px);top:clamp(14px,4vh,34px);width:330px;display:flex;color:#1d2430;border-radius:12px;overflow:hidden;transform:rotate(1.5deg);background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .3  0 0 0 0 .25  0 0 0 .11 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"),linear-gradient(160deg,#fffefa,#f1eee6);box-shadow:0 18px 34px rgba(0,0,0,.55),0 3px 6px rgba(0,0,0,.35);-webkit-mask:radial-gradient(circle 9px at calc(100% - 52px) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 9px at calc(100% - 52px) 100%,#0000 98%,#000) bottom/100% 51% no-repeat;animation:stubin .7s .35s cubic-bezier(.2,.9,.3,1) both}
-@keyframes stubin{from{opacity:0;transform:rotate(6deg) translate(30px,-20px)}}
-#stub::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.5) 45%,transparent 55%) -150% 0/250% 100% no-repeat;animation:sheen 7s 1.5s ease-in-out infinite}
-@keyframes sheen{0%{background-position:-150% 0}30%,100%{background-position:150% 0}}
-#stub .m{flex:1;padding:0 16px 12px;border-right:2px dashed #c3bcac;display:flex;flex-direction:column;gap:5px}
-#stub .k{display:flex;align-items:center;gap:8px;margin:0 -16px 4px;padding:9px 16px;font-size:10.5px;letter-spacing:3px;color:#fff;font-weight:700;background:linear-gradient(90deg,#0d2453,#1f4e9e 70%,#ff9a2a 70.3%,#ffb347)}
-#stub .k::before{content:"";width:16px;height:16px;background:#fff;-webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 1.5c.8 0 1.3.9 1.3 2v5.4l8.4 4.7v2l-8.4-2.5v4.9l2.4 1.8v1.6L12 20.5l-3.7.9v-1.6l2.4-1.8V15l-8.4 2.5v-2l8.4-4.7V3.5c0-1.1.5-2 1.3-2z'/></svg>") center/contain no-repeat;mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 1.5c.8 0 1.3.9 1.3 2v5.4l8.4 4.7v2l-8.4-2.5v4.9l2.4 1.8v1.6L12 20.5l-3.7.9v-1.6l2.4-1.8V15l-8.4 2.5v-2l8.4-4.7V3.5c0-1.1.5-2 1.3-2z'/></svg>") center/contain no-repeat;transform:rotate(90deg)}
-#stub .r{display:flex;gap:18px}#stub small{display:block;font-size:9.5px;letter-spacing:1px;color:#6b7380}#stub b{font:700 24px/1.1 "B612",sans-serif;color:#0d2453}
-#stub .w{font-family:"B612 Mono",monospace;font-size:11px;color:#374151;padding-top:4px;border-top:1px solid #e2ddd0}
-#stub .bc{width:34px;margin:44px 9px 10px;background:repeating-linear-gradient(#1d2430 0 2px,transparent 2px 4px,#1d2430 4px 5px,transparent 5px 8px,#1d2430 8px 11px,transparent 11px 12px,#1d2430 12px 13px,transparent 13px 16px)}
+/* MODE SELECT, after the Rogue Flight hangar reference: chunky framed control panel bottom left (terminal header,
+   green log, orange menu keys), status terminal bottom centre, version box + red key bottom right, logo top left,
+   all over the live airport scene with CRT scanlines and a vignette. */
+#dep .scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(rgba(0,0,0,.16) 0 1px,transparent 1px 3px),radial-gradient(120% 90% at 60% 40%,transparent 45%,rgba(0,0,0,.55)),linear-gradient(transparent 55%,rgba(0,0,0,.6))}
+#depLogo{position:absolute;left:clamp(18px,3vw,44px);top:clamp(16px,4vh,40px);display:flex;align-items:center;gap:14px;font:400 clamp(22px,2.5vw,36px)/1 "Michroma",sans-serif;letter-spacing:.06em;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35),0 0 24px rgba(255,255,255,.25)}
+#depLogo svg{height:1.6em;transform:translateY(-.1em);width:auto;filter:drop-shadow(0 0 10px rgba(255,255,255,.35))}
+.rfx{position:absolute;padding:10px;border-radius:6px 16px 6px 6px;background:linear-gradient(160deg,#6e737b 0%,#4c5057 18%,#3b3f45 60%,#2c2f34 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.5),inset 2px 0 0 rgba(255,255,255,.08),0 18px 40px rgba(0,0,0,.6),0 0 0 2px #15171a}
+.rfx::before{content:"";position:absolute;inset:4px;border-radius:4px 13px 4px 4px;pointer-events:none;background:radial-gradient(circle,#9aa0a8 0 1.6px,#1b1d20 2px 2.6px,transparent 3px) 0 0/100% 100% no-repeat;
+ background:radial-gradient(circle at 7px 7px,#a9afb7 1.5px,#191b1e 2.2px,transparent 3px),radial-gradient(circle at calc(100% - 7px) 7px,#a9afb7 1.5px,#191b1e 2.2px,transparent 3px),radial-gradient(circle at 7px calc(100% - 7px),#a9afb7 1.5px,#191b1e 2.2px,transparent 3px),radial-gradient(circle at calc(100% - 7px) calc(100% - 7px),#a9afb7 1.5px,#191b1e 2.2px,transparent 3px)}
+.rfx .tag{position:absolute;right:18px;top:-1px;font:600 8px "Share Tech Mono",monospace;letter-spacing:.12em;color:#c9cdd3;opacity:.75}
+.rterm{background:#030805;border:3px solid #141619;border-radius:5px;box-shadow:inset 0 0 18px rgba(0,0,0,.95),inset 0 0 0 1px rgba(80,255,120,.08),0 1px 0 rgba(255,255,255,.18);color:#45ff6e;font:15px/1.35 "Share Tech Mono",monospace;text-shadow:0 0 6px rgba(69,255,110,.75);position:relative;overflow:hidden}
+.rterm::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(rgba(0,0,0,.28) 0 1px,transparent 1px 3px),radial-gradient(120% 140% at 50% 50%,transparent 55%,rgba(0,0,0,.6))}
+#board{left:clamp(14px,2.4vw,36px);bottom:clamp(14px,3vh,30px);width:min(410px,calc(100vw - 28px));display:flex;flex-direction:column;gap:8px;padding:22px 14px 14px 30px}
+#board .strip{position:absolute;right:-6px;top:30px;bottom:30px;width:6px;border-radius:0 3px 3px 0;background:linear-gradient(#f7941d,#c75a00);box-shadow:0 0 0 1px #111}
+#board::after{content:"";position:absolute;left:8px;top:22px;bottom:14px;width:12px;border-radius:3px;background:repeating-linear-gradient(#1c1e22 0 6px,#2d3036 6px 9px);box-shadow:inset 0 0 0 1px #111}
+#board .hd{padding:7px 12px;font-size:19px;letter-spacing:.04em}#board .hd b{font-weight:400}#board .hd b::after{content:"_";animation:blink 1s steps(2) infinite}
+#board .hd span{float:right;font-size:12px;opacity:.7;margin-top:4px}
+#depLog{padding:9px 12px;font-size:12.5px;line-height:1.38;white-space:pre-wrap;min-height:118px}
+#depRows{display:flex;flex-direction:column;gap:7px;padding:4px 0 0}
+#board .row{position:relative;display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 34px 0 12px;border:0;border-radius:7px;cursor:pointer;text-align:left;
+ font:600 19px/1 "Chakra Petch","Share Tech Mono",sans-serif;letter-spacing:.02em;color:#2a1200;
+ background:linear-gradient(#ffb347 0%,#f7941d 45%,#d96f06 100%);box-shadow:inset 0 2px 0 rgba(255,236,190,.75),inset 0 -3px 0 rgba(120,48,0,.55),0 0 0 2px #1a1b1e,0 3px 0 2px #0e0f11;transition:filter .12s,transform .12s}
+#board .row small{font:600 13px "Chakra Petch",sans-serif;color:rgba(70,30,0,.6);letter-spacing:.08em}
+#board .row::after{content:"";position:absolute;right:9px;top:9px;bottom:9px;width:9px;border-radius:2px;background:#5b2a00;box-shadow:inset 0 1px 2px rgba(0,0,0,.6)}
+#board .row.on{filter:brightness(1.1) saturate(1.1);box-shadow:inset 0 2px 0 rgba(255,244,214,.9),inset 0 -3px 0 rgba(120,48,0,.55),0 0 0 2px #1a1b1e,0 3px 0 2px #0e0f11,0 0 22px rgba(255,150,30,.55)}
+#board .row.on::after{background:#fff;box-shadow:0 0 10px #fff}
+#board .row:hover{filter:brightness(1.06)}#board .row:active{transform:translateY(2px)}
+#board .row:disabled{cursor:default;filter:grayscale(.8) brightness(.55)}
+#board .row:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#acars{left:calc(min(410px,calc(100vw - 28px)) + clamp(14px,2.4vw,36px) + 16px);right:calc(clamp(14px,2.4vw,36px) + 280px);bottom:clamp(14px,3vh,30px);padding:12px}
+#acars .rterm{min-height:86px;padding:14px 18px;font-size:clamp(15px,1.25vw,19px);white-space:pre-wrap;text-transform:uppercase}
+#acars .h{display:none}#acars .t{font-size:11px;opacity:.6;margin-bottom:4px}
+#acars .go{margin-top:6px;opacity:.85}#acars .go::after{content:"_";animation:blink 1s steps(2) infinite}
+#stub{right:clamp(14px,2.4vw,36px);bottom:clamp(14px,3vh,30px);width:256px;padding:12px;display:flex;flex-direction:column;gap:9px}
+#stub .ver{display:flex;align-items:center;gap:8px}#stub .ver .rterm{flex:1;padding:6px 8px;font-size:12px;white-space:nowrap}
+#stub .ver i{width:30px;height:22px;background:repeating-linear-gradient(#111 0 2px,#555b63 2px 4px);border-radius:2px}
+#stub button{min-height:42px;border:0;border-radius:7px;text-align:left;padding:0 34px 0 12px;position:relative;cursor:pointer;font:600 18px "Chakra Petch",sans-serif;color:#fff;
+ background:linear-gradient(#ff5a4a,#d8261b 55%,#a6140c);box-shadow:inset 0 2px 0 rgba(255,200,190,.6),inset 0 -3px 0 rgba(80,0,0,.5),0 0 0 2px #1a1b1e,0 3px 0 2px #0e0f11}
+#stub button::after{content:"";position:absolute;right:9px;top:9px;bottom:9px;width:9px;border-radius:2px;background:#4a0400}
+#stub .hz{position:absolute;left:-10px;right:-10px;bottom:-14px;height:8px;background:repeating-linear-gradient(-45deg,#f5b800 0 10px,#151515 10px 20px);border-radius:2px;opacity:.9}
+#stubHide{display:none}
+
 #planHd{display:flex;align-items:center;gap:12px;margin:-4px 0 10px}#planHd b{font-size:20px;letter-spacing:3px;color:#ffb000;font-family:"B612 Mono",monospace}
 #planHd button,#setPanel button.back{background:#141a20;border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer;min-height:40px}
 #brief{background:linear-gradient(90deg,rgba(5,5,5,.97),rgba(5,5,5,.92))!important;border-right:2px solid #2b2b2b!important}#brief h2{color:#ffb000;font-family:"B612 Mono",monospace;letter-spacing:2px;text-transform:uppercase;font-size:12px;border-bottom-color:#262626}
 #brief>h1,#brief>.sub,#brief>.modeh,#brief>#modeSeg{display:none}
 #setPanel{position:absolute;inset:0;display:none;flex-direction:column;padding:clamp(16px,4vh,44px) clamp(14px,5vw,80px) 0;color:#e6eefa;font-family:"B612",sans-serif;overflow:auto;background:linear-gradient(90deg,rgba(2,6,14,.86),rgba(2,6,14,.6) 55%,rgba(2,6,14,.35)),repeating-linear-gradient(0deg,rgba(124,200,255,.025) 0 1px,transparent 1px 3px)}
-#setPanel.open{display:flex}#dep.set{background:#02060e}#dep.set>.hills,#dep.set>.glow,#dep.set>.lead,#dep.set>.term,#dep.set>.plane,#dep.set>#acars,#dep.set>#stub{display:none}
+#setPanel.open{display:flex}#dep.set{background:#02060e}#dep.set>.hills,#dep.set>.glow,#dep.set>.lead,#dep.set>.term,#dep.set>.plane,#dep.set>#acars,#dep.set>#stub,#dep.set>#depLogo{display:none}
 #dep.live.set{background:transparent}#dep.live.set .glass{display:none}#setPanel{backdrop-filter:blur(8px)}
 #setPanel>*{max-width:1240px;width:100%;margin:0 auto}
 #setPanel .sh{display:flex;align-items:flex-end;gap:22px;padding:0 0 14px;border-bottom:1px solid rgba(124,200,255,.25);animation:sin .5s both}
@@ -229,7 +223,7 @@ body.dep #dep{display:block}
 #setPanel .sfoot button.pri{background:linear-gradient(#a6dcff,#5fb6f5);color:#04101f;border-color:#a6dcff;box-shadow:0 0 22px rgba(124,200,255,.45)}
 #setPanel .kc3{min-width:26px;padding:4px 6px 5px;font-size:10.5px}
 @media(max-width:820px){#setPanel .sgrid{grid-template-columns:1fr}#setPanel .sh .hint,#setPanel .tw>.kc3{display:none}#setPanel .sabout{padding:14px 16px}#setPanel .sabout .ic{display:none}#setPanel .sabout h3{font-size:22px}#setPanel .shelp{min-height:0}#setPanel .scur{display:none}#setPanel .srow .n{font-size:15px;letter-spacing:.5px}#setPanel .stabs button{padding:8px 9px;font-size:12px;letter-spacing:1px}#setPanel .sh .sub{display:none}#setPanel .srow{padding:0 8px 0 14px;gap:6px}#setPanel .sel{width:62%;gap:2px}#setPanel .sel b{font-size:12.5px}#setPanel .sel button{width:26px}#setPanel .bar{width:62%}#setPanel .sfoot button{padding:6px 10px 6px 6px;font-size:14px;letter-spacing:1px}#setPanel .sfoot .kc3{display:none}}
-@media(max-width:820px){#board{--cw:10px;--chh:20px;--fs:12px;padding:7px}#board .cols{font-size:8.5px;letter-spacing:.5px}#board .hd{flex-wrap:wrap;gap:6px;padding:10px 12px}#board .hd b{font-size:18px;letter-spacing:5px}#board .hd b::before{width:22px;height:22px}#board .hd span{font-size:11px}#dep .plane{width:96vw;right:2vw;bottom:4%}#acars,#stub{display:none}#board .cols,#board .row{column-gap:6px;grid-template-columns:12px max-content max-content max-content}#board .row>div:nth-of-type(1),#board .cols div:nth-child(1){display:none}#board .cols div:nth-child(2){grid-column:2/3}#board .row{padding:6px 10px;min-height:40px}#board .cols{padding:6px 10px}}
+@media(max-width:820px){#board{left:10px;right:10px;width:auto;padding:20px 12px 12px 26px}#board .hd{font-size:16px}#depLog{font-size:11px;min-height:0}#board .row{font-size:17px}#acars,#stub{display:none}#depLogo{font-size:20px}}
 @media(max-height:620px){#acars{display:none}}
 /* ---------- route map: NASA Blue Marble, airline route-map pins, great-circle route ---------- */
 #rmap{position:fixed;inset:0;z-index:31;display:none;flex-direction:column;background:#030812;font-family:"B612",system-ui,sans-serif;color:#fff;user-select:none}
@@ -335,8 +329,7 @@ body.simple:not(.showadv) .row{grid-template-columns:1fr}
 .todp button[aria-pressed=true]{border-color:var(--c);background:rgba(0,180,255,.15)}
 .todx{margin-top:7px;font-size:13px}.todx a{color:var(--c)}.todSl{display:flex;gap:10px;align-items:center;margin-top:6px}.todSl[hidden]{display:none}.todSl input{flex:1;min-width:0}.todSl span{white-space:nowrap;font-size:13px}
 .todBox.kid .todp button b{font-size:16px}.todBox.kid .todp button i{font-size:22px}.todBox.kid{margin-bottom:6px}
-#todFly{position:absolute;top:56px;right:256px;width:min(440px,94vw);background:rgba(10,13,16,.96);border:1px solid var(--line);border-radius:10px;padding:10px;display:none;pointer-events:auto;z-index:20}#todFly.open{display:block}
-@media(max-width:820px){#todFly{right:10px;top:300px}}
+#todFly{position:absolute;top:56px;right:10px;width:min(440px,94vw);background:rgba(10,13,16,.96);border:1px solid var(--line);border-radius:10px;padding:10px;display:none;pointer-events:auto;z-index:20}#todFly.open{display:block}
 #todFly .tt{font-size:12px;color:var(--dim);margin-bottom:6px}
 #kidsUI{display:none}body.kids #kidsUI{display:block}body.kids .normalUI{display:none!important}
 .kbig{display:block;width:100%;font-size:20px;font-weight:600;padding:14px;border-radius:14px;border:2px solid var(--c);background:rgba(0,180,255,.12);color:#fff;cursor:pointer;margin:10px 0}
@@ -351,48 +344,25 @@ body.simple:not(.showadv) .row{grid-template-columns:1fr}
 .kdot.from{background:#1fae4b;width:26px;height:26px;margin:-13px 0 0 -13px}.kdot.to{background:#ff5d5d;width:26px;height:26px;margin:-13px 0 0 -13px}
 .kdot span{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;font-size:13px;background:rgba(0,0,0,.7);padding:1px 5px;border-radius:4px;display:none;color:#fff}.kdot:hover span,.kdot.from span,.kdot.to span{display:block}
 #kidPad{position:absolute;inset:0;pointer-events:none;display:none}body.kidsfly #kidPad{display:block}
-/* Explore controls: real A320 hardware rendered in Blender (ui/hw/*.webp), Airbus pushbuttons, side stick */
-#kidPad button{pointer-events:auto;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent;font-family:"B612",sans-serif}
-.hwp{position:absolute;left:14px;bottom:14px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
-#kHw{display:flex;align-items:flex-end;gap:2px}
-.hw{position:relative;background:none;border:0;padding:0;pointer-events:auto;filter:drop-shadow(0 10px 14px rgba(0,0,0,.55)) drop-shadow(0 2px 3px rgba(0,0,0,.6))}
-.hw img{display:block;height:min(176px,22vh);width:auto;pointer-events:none;transition:filter .2s}
-button.hw:hover img{filter:brightness(1.12)}button.hw:active img{transform:translateY(1px)}
-#kThrW{pointer-events:none}#kGo{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;background:none;color:transparent}
-#kPbs{display:flex;gap:8px;padding:9px 12px 8px;border-radius:9px;pointer-events:auto;background:linear-gradient(170deg,#6b7480,#565f6b 55%,#4c545f);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 -2px 3px rgba(0,0,0,.35),0 10px 18px rgba(0,0,0,.5)}
-.pbw{display:flex;flex-direction:column;align-items:center;gap:4px}.pbw i{font:700 10px "B612",sans-serif;font-style:normal;color:#eceae2;letter-spacing:.06em;text-shadow:0 1px 0 rgba(0,0,0,.4)}
-.pb{width:58px;height:58px;border:0;border-radius:5px;padding:0;display:grid;grid-template-rows:1fr 1fr;background:url(ui/hw/button.webp) center/150% no-repeat,#0b0c0d;box-shadow:0 3px 0 #23282e,0 5px 8px rgba(0,0,0,.5)}
-.pb:active{transform:translateY(2px);box-shadow:0 1px 0 #23282e,0 2px 4px rgba(0,0,0,.5)}
-.pb b,.pb u{display:grid;place-items:center;font:700 11px "B612",sans-serif;text-decoration:none;letter-spacing:.04em}
-.pb b{color:#c9ccd0;opacity:.85}.pb u{color:#2a2f33}
-.pb.on u,.pb.lit u{color:#5ff08a;text-shadow:0 0 6px rgba(95,240,138,.9),0 0 14px rgba(95,240,138,.5)}
-.pb.cy u{color:#4fd3ff;text-shadow:0 0 6px rgba(79,211,255,.9),0 0 14px rgba(79,211,255,.5)}
-#kTimeW{display:none}body.kidland #kTimeW{display:flex}
-#kStick{position:absolute;right:14px;bottom:24px;width:min(228px,28vh);aspect-ratio:278/269;pointer-events:none;filter:drop-shadow(0 12px 16px rgba(0,0,0,.55))}
-#kStickImg{width:100%;height:100%;display:block}
-.karrow{position:absolute;background:none;border:0;padding:0;pointer-events:auto}
-.karrow i{position:absolute;font:700 10px "B612",sans-serif;font-style:normal;color:rgba(236,234,226,.75);letter-spacing:.06em;white-space:nowrap;text-shadow:0 1px 2px #000}
-#kUp{left:25%;right:25%;top:0;height:34%}#kUp i{left:50%;top:-14px;transform:translateX(-50%)}
-#kDown{left:25%;right:25%;top:56%;height:34%}#kDown i{left:50%;bottom:-24px;transform:translateX(-50%)}
-#kLeft{left:0;width:30%;top:20%;height:55%}#kLeft i{left:-4px;top:45%}
-#kRight{right:0;width:30%;top:20%;height:55%}#kRight i{right:-4px;top:45%}
-#kFcu{position:absolute;right:18px;bottom:calc(min(228px,28vh) + 44px);display:none;align-items:center;gap:6px;padding:7px 9px;border-radius:8px;pointer-events:auto;background:linear-gradient(170deg,#6b7480,#565f6b 55%,#4c545f);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 10px 18px rgba(0,0,0,.5)}
-#kFcu span{font:700 10px "B612",sans-serif;color:#eceae2;letter-spacing:.06em}
-#kSpd{min-width:132px;padding:5px 8px;border-radius:3px;background:#0a0c0b;box-shadow:inset 0 2px 5px #000;font:700 17px "B612 Mono",monospace;color:#f2f5f0;text-align:center;text-shadow:0 0 6px rgba(240,250,235,.45)}
-.fk{width:38px;height:38px;border-radius:50%;border:0;font:700 20px "B612",sans-serif;color:#d7dadd;background:radial-gradient(circle at 40% 32%,#4a4f55,#1b1e22 70%);box-shadow:0 3px 0 #15181b,0 4px 8px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.15)}.fk:active{transform:translateY(2px);box-shadow:0 1px 0 #15181b}
-body.kidfly2 #kFcu{display:flex}
-#kidPad .glow{animation:hwglow 1.3s ease-in-out infinite}#kidPad .karrow.glow{animation:none}#kidPad .karrow.glow i{color:#4fd3ff;animation:hwtxt 1.3s ease-in-out infinite}
-#kidPad #kGo.glow{animation:none}#kThrW:has(#kGo.glow){animation:hwglow 1.3s ease-in-out infinite}
-@keyframes hwglow{0%,100%{filter:drop-shadow(0 10px 14px rgba(0,0,0,.55)) drop-shadow(0 0 0 rgba(79,211,255,0))}50%{filter:drop-shadow(0 10px 14px rgba(0,0,0,.55)) drop-shadow(0 0 12px rgba(79,211,255,.85))}}
-@keyframes hwtxt{50%{text-shadow:0 0 8px #4fd3ff}}
-#kidSay{position:absolute;left:50%;top:64px;transform:translateX(-50%);max-width:min(640px,80vw);padding:9px 16px 9px 14px;font:700 16px/1.35 "B612",sans-serif;color:#eef2f4;text-align:left;background:linear-gradient(180deg,rgba(12,16,20,.9),rgba(6,9,12,.86));border:1px solid rgba(255,255,255,.12);border-left:3px solid #4fd3ff;border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(6px)}
-@media(max-width:820px){.hw img{height:120px}.pb{width:48px;height:48px}.pb b,.pb u{font-size:9px}#kStick{width:180px}#kFcu{bottom:200px}#kSpd{min-width:96px;font-size:14px}#kidSay{font-size:14px;top:58px}}
+#kidPad button{pointer-events:auto;position:absolute;border-radius:50%;border:3px solid rgba(255,255,255,.8);color:#fff;font-weight:700;cursor:pointer;touch-action:none;user-select:none;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+#kidPad button:active,#kidPad button.on{transform:translateY(3px);box-shadow:none}
+#kGo{left:50%;bottom:110px;transform:translateX(-50%);width:150px;height:150px;font-size:40px;background:#1fae4b}#kGo:active{transform:translateX(-50%) translateY(3px)}
+.karrow{width:84px;height:84px;font-size:36px;background:#2b7fd6}
+#kidPad #kFast,#kidPad #kSlow{border-radius:16px;width:110px;height:58px;font-size:17px;bottom:300px;display:none}#kidPad #kFast{right:30px;background:#1fae4b}#kidPad #kSlow{right:150px;background:#c2671f}
+#kSpd{position:absolute;right:30px;bottom:366px;width:230px;text-align:center;color:#fff;font-weight:800;font-size:18px;text-shadow:0 1px 3px #000;display:none}
+body.kidfly2 #kidPad #kFast,body.kidfly2 #kidPad #kSlow,body.kidfly2 #kSpd{display:block}
+#kidPad #kTime{right:30px;bottom:300px;width:230px;height:58px;border-radius:16px;font-size:19px;background:#2a7de1;display:none}#kidPad #kTime.on{background:#1fae4b}body.kidland #kidPad #kTime{display:block}
+#kUp{right:118px;bottom:206px}#kDown{right:118px;bottom:30px}#kLeft{right:206px;bottom:118px}#kRight{right:30px;bottom:118px}
+#kLand{left:30px;bottom:30px;width:120px;height:120px;font-size:24px;background:#e0702a}#kWheels{left:30px;bottom:170px;width:96px;height:96px;font-size:17px;background:#7d5bd6}#kFlaps{left:140px;bottom:170px;width:96px;height:96px;font-size:17px;background:#c94f9b}
+#kCam{left:30px;top:76px;width:72px;height:72px;font-size:14px;background:#445}
+#kidPad .glow{animation:kglow 1s infinite}@keyframes kglow{0%,100%{box-shadow:0 0 0 0 rgba(255,255,140,.9)}50%{box-shadow:0 0 0 18px rgba(255,255,140,0)}}
+#kidSay{position:absolute;left:50%;top:70px;transform:translateX(-50%);font-size:26px;font-weight:700;color:#fff;background:rgba(10,30,60,.8);border:3px solid #ffd23f;border-radius:18px;padding:12px 22px;max-width:80vw;text-align:center}
 body.kidsfly #rateBox,body.kidsfly #bSkip,body.kidsfly #status,body.kidsfly #minis,body.kidsfly #helper,body.kidsfly #bFlow,body.kidsfly #bHelp,body.kidsfly #warnbar{display:none!important}
 #kidStars{font-size:64px;letter-spacing:8px;color:#ffd23f;text-align:center}
 body.tut #helper{display:none!important}
 #toast{position:absolute;top:56px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.85);border:1px solid var(--line);border-radius:6px;padding:8px 14px;font-size:14px;opacity:0;transition:opacity .3s;white-space:nowrap}
-#navGuide{position:absolute;left:50%;top:58px;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:linear-gradient(180deg,rgba(12,16,20,.9),rgba(6,9,12,.86));border:1px solid rgba(255,255,255,.12);border-left:3px solid #ff5ce1;border-radius:4px;padding:6px 16px 6px 8px;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(6px)}
-#navArr{width:44px;height:44px;display:grid;place-items:center;font-size:30px;color:#ff5ce1;text-shadow:0 0 8px rgba(255,92,225,.6);transition:transform .25s linear}#navArr{rotate:-90deg}
+#navGuide{position:absolute;left:50%;top:58px;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:rgba(8,14,20,.82);border:1px solid var(--c);border-radius:12px;padding:6px 16px 6px 8px;pointer-events:none}
+#navArr{width:44px;height:44px;display:grid;place-items:center;font-size:30px;color:#ffd23f;transition:transform .25s linear}#navArr{rotate:-90deg}
 #navTxt b{display:block;font-size:15px}#navTxt span{font-size:13px;color:var(--dim)}
 #miniMap{position:absolute;right:10px;top:58px;width:200px;height:200px;border:2px solid rgba(255,255,255,.7);border-radius:12px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 body.kidsfly #miniMap{width:230px;height:230px}
@@ -459,14 +429,15 @@ body:not(.cockpitview) #bSimple{display:none!important}
   <div class="glass" aria-hidden="true"></div>
   <div class="hills"></div><div class="glow"></div><div class="lead"></div><div class="term"></div>
   <div class="plane" aria-hidden="true"><div class="bridge"></div><div class="leg"></div><div class="shadow"></div><img src="scenery/a320-gate.webp" alt=""></div>
-  <section id="board" aria-label="Choose how to fly">
-    <div class="hd"><b>DEPARTURES</b><span id="depClock"></span></div>
-    <div class="cols" aria-hidden="true"><div>TIME</div><div>MODE</div><div>GATE</div><div>STATUS</div></div>
+  <div class="scan" aria-hidden="true"></div>
+  <div id="depLogo" aria-hidden="true"><span>HEADING</span><svg viewBox="0 0 64 64"><path fill="#fff" d="M32 2l5 20 21 13v6l-21-6-2 17 8 6v4l-11-3-11 3v-4l8-6-2-17-21 6v-6l21-13z"/></svg><span>ZERO</span></div>
+  <section id="board" class="rfx" aria-label="Choose how to fly"><span class="tag">001_DEP_CONTROL</span><i class="strip" aria-hidden="true"></i>
+    <div class="hd rterm"><b>DEPARTURE_CONTROL</b><span id="depClock"></span></div>
+    <div id="depLog" class="rterm"></div>
     <div id="depRows"></div>
-    <div class="ft"><span class="kc">&#8593;</span><span class="kc">&#8595;</span> SELECT &#160; <span class="kc">ENTER</span> BOARD<span class="sp"></span><span class="led"></span> LIVE</div>
   </section>
-  <div id="acars" aria-live="polite"></div>
-  <div id="stub"><div class="m"><div class="k">HEADING ZERO &#183; BOARDING</div><div class="r"><div><small>GATE</small><b id="stubGate">A1</b></div><div><small>LOCAL</small><b id="stubTime">--:--</b></div><div><small>FROM</small><b id="stubFrom">YSSY</b></div></div><div class="w" id="stubWx"></div></div><div class="bc" aria-hidden="true"></div></div>
+  <div id="acars" class="rfx" aria-live="polite"></div>
+  <div id="stub" class="rfx"><div class="ver"><div class="rterm" id="depVer"></div><i></i></div><button id="depTitle">[TITLE_SCREEN]</button><div class="hz"></div><span id="stubHide"><b id="stubGate"></b><b id="stubTime"></b><b id="stubFrom"></b><b id="stubWx"></b></span></div>
   <section id="setPanel" aria-label="Settings">
     <div class="sh"><h2>SETTINGS<i>//</i></h2><span class="sub">HEADING ZERO &#183; OPTIONS</span><span class="hint">&#8593;&#8595; select &#160;&#183;&#160; &#8592; &#8594; change</span></div>
     <div class="tw"><span class="kc3" aria-hidden="true">Q</span><div class="stabs" role="tablist" id="setTabs"></div><span class="kc3" aria-hidden="true">E</span></div>
@@ -523,14 +494,7 @@ body:not(.cockpitview) #bSimple{display:none!important}
 <div id="hudGlass" aria-hidden="true"></div><canvas id="hudc" aria-hidden="true"></canvas>
 <div id="hud">
   <div id="lmLayer"></div><div id="tut"></div>
-  <div id="kidPad"><div id="kidSay"></div>
-   <div id="kPed" class="hwp">
-    <div id="kPbs"><div class="pbw"><i>APPR</i><button id="kLand" class="pb"><b>LAND</b><u>ARM</u></button></div><div class="pbw"><i>VIEW</i><button id="kCam" class="pb"><b>CAM</b><u>CKPT</u></button></div><div class="pbw" id="kTimeW"><i>SIM RATE</i><button id="kTime" class="pb"><b>FAST</b><u>×1</u></button></div></div>
-    <div id="kHw"><button id="kWheels" class="hw" title="Landing gear (G)"><img id="kGearImg" src="ui/hw/gear_down.webp" alt="Landing gear lever"></button><button id="kFlaps" class="hw" title="Flaps (F / V)"><img id="kFlapImg" src="ui/hw/flaps_1.webp" alt="Flap lever"></button><div id="kThrW" class="hw"><img id="kThrImg" src="ui/hw/thrust_idle.webp" alt="Thrust levers"><button id="kGo" title="Takeoff thrust (Space)">TOGA</button></div></div>
-   </div>
-   <div id="kFcu"><span>SPD</span><button id="kSlow" class="fk">−</button><div id="kSpd"></div><button id="kFast" class="fk">+</button></div>
-   <div id="kStick"><img id="kStickImg" src="ui/hw/stick_n.webp" alt="Side stick"><button class="karrow" id="kUp" title="Nose up (↑)"><i>NOSE UP</i></button><button class="karrow" id="kDown" title="Nose down (↓)"><i>NOSE DN</i></button><button class="karrow" id="kLeft" title="Bank left (←)"><i>L</i></button><button class="karrow" id="kRight" title="Bank right (→)"><i>R</i></button></div>
-  </div><div id="lmFact"></div>
+  <div id="kidPad"><div id="kidSay"></div><button id="kGo">GO</button><button class="karrow" id="kUp">▲</button><button class="karrow" id="kDown">▼</button><button class="karrow" id="kLeft">◀</button><button class="karrow" id="kRight">▶</button><button id="kLand">LAND</button><button id="kFast">FASTER</button><button id="kSlow">SLOWER</button><button id="kTime">⏩ Fast forward</button><div id="kSpd"></div><button id="kWheels">WHEELS</button><button id="kFlaps">FLAPS</button><button id="kCam">CAMERA</button></div><div id="lmFact"></div>
   <div id="flyPad"><div class="fpg"><span id="pwrGauge">Power IDLE</span><button id="fpPwrUp">POWER ▲</button><button id="fpPwrDn">POWER ▼</button></div><div class="fpg"><span id="gearGauge">Wheels down</span><button id="fpGear">GEAR</button></div><div class="fpg"><span id="flapGauge">Flaps 1</span><button id="fpFlapDn">FLAPS +</button><button id="fpFlapUp">FLAPS −</button></div><div class="fpg"><button id="fpAP">AUTOPILOT</button><button id="fpBrk">BRAKES</button></div><div class="fpstick"><button id="fpUp" title="Nose up">▲</button><button id="fpLeft" title="Bank left">◀</button><button id="fpRight" title="Bank right">▶</button><button id="fpDown" title="Nose down">▼</button></div></div><div id="spotRing"></div>
   <div id="status"></div><div id="navGuide"><div id="navArr">➤</div><div id="navTxt"></div></div><canvas id="miniMap" width="240" height="240"></canvas>
   <div id="todFly"><div class="tt">Time of day here</div><div class="todBox" id="todFlyBox"></div></div><div id="topbar"><span id="rateBox" title="Drag or scroll to change sim speed"><span class="rl">Speed</span><input id="rateSl" type="range" min="0" max="6" step="0.05" value="0" aria-label="Sim speed"><span id="rateVal">×1</span></span><button id="bSkip" style="display:none">Skip to descent ⏭</button><button id="bSimple" style="display:none">Show all switches</button><button id="bFF" style="display:none">⏩ Skip</button><button id="bTime" title="Change the time of day">🕑 Time</button><button id="bReset" title="Start this flight again">↺ Reset</button><button id="bView">View: Cockpit</button><button id="bFlow">Checklist</button><button id="bHelp">Controls</button><button id="bPause">Pause</button><button id="bMenu">Menu</button></div>
@@ -574,21 +538,21 @@ body:not(.cockpitview) #bSimple{display:none!important}
   <div class="btns"><button class="pri" onclick="document.getElementById('help').style.display='none'">Close</button></div>
 </div></div>
 <script>window.FS={};</script>
-<script src="lib/three.min.js?v=20261214e"></script>
-<script src="title3d.js?v=20261214e"></script>
+<script src="lib/three.min.js?v=20261214f"></script>
+<script src="title3d.js?v=20261214f"></script>
 <link rel="stylesheet" href="cesium/Widgets/widgets.css">
 <script>window.CESIUM_BASE_URL="cesium/";</script>
-<script src="cesium/Cesium.js?v=20261214e"></script>
-<script src="airports.js?v=20261214e"></script><script src="tod.js?v=20261214e"></script>
-<script src="terrain.js?v=20261214e"></script>
-<script src="sim.js?v=20261214e"></script>
-<script src="displays.js?v=20261214e"></script>
-<script src="mcdu.js?v=20261214e"></script>
-<script src="cockpit.js?v=20261214e"></script>
-<script src="landmarks.js?v=20261214e"></script><script src="suburb.js?v=20261214e"></script>
-<script src="fgplane.js?v=20261214e"></script>
-<script src="cesiumworld.js?v=20261214e"></script><script src="world.js?v=20261214e"></script><script src="gauges.js?v=20261214e"></script>
-<script src="learn.js?v=20261214e"></script>
-<script src="nav.js?v=20261214e"></script><script src="main.js?v=20261214e"></script>
+<script src="cesium/Cesium.js?v=20261214f"></script>
+<script src="airports.js?v=20261214f"></script><script src="tod.js?v=20261214f"></script>
+<script src="terrain.js?v=20261214f"></script>
+<script src="sim.js?v=20261214f"></script>
+<script src="displays.js?v=20261214f"></script>
+<script src="mcdu.js?v=20261214f"></script>
+<script src="cockpit.js?v=20261214f"></script>
+<script src="landmarks.js?v=20261214f"></script><script src="suburb.js?v=20261214f"></script>
+<script src="fgplane.js?v=20261214f"></script>
+<script src="cesiumworld.js?v=20261214f"></script><script src="world.js?v=20261214f"></script><script src="gauges.js?v=20261214f"></script>
+<script src="learn.js?v=20261214f"></script>
+<script src="nav.js?v=20261214f"></script><script src="main.js?v=20261214f"></script>
 </body>
 </html>
