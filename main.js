@@ -133,7 +133,7 @@ const PRESETS={1:{yaw:0,pitch:-7,fov:64},2:{yaw:40,pitch:-22,fov:34},3:{yaw:22,p
 const EYE=new THREE.Vector3(-0.53,0.20,0.08);
 function updateCamera(dt){
   const A=W.aircraft;
-  if(state==='menu'){ const t=performance.now()/1000*0.05; const p=A.position, sm=W.kids&&W.fgOn, r=sm?17:48, hy=sm?2.2:6; camera.position.set(p.x+Math.sin(t)*r,p.y+hy+Math.sin(t*0.7)*(sm?1:3),p.z+Math.cos(t)*r); camera.up.set(0,1,0); camera.lookAt(p.x,p.y+(sm?-1.4:1),p.z); camera.fov=50; camera.near=0.5; camera.updateProjectionMatrix(); return; }
+  if(state==='menu'){ const t=performance.now()/1000*0.05; const p=A.position, sm=W.kids&&W.fgOn, wa=$('dep').classList.contains('live')&&document.body.classList.contains('dep'), r=sm?17:wa?44:48, hy=sm?2.2:wa?1.2:6; camera.position.set(p.x+Math.sin(t)*r,p.y+hy+Math.sin(t*0.7)*(sm?1:3),p.z+Math.cos(t)*r); camera.up.set(0,1,0); camera.lookAt(p.x,p.y+(sm?-1.4:1),p.z); camera.fov=50; camera.near=0.5; camera.updateProjectionMatrix(); return; }
   if(view==='cockpit'||view==='hud'){ const hv=view==='hud';
     A.updateMatrixWorld(); const eye=EYE.clone(); cockpitRoot.localToWorld(eye); camera.position.copy(eye);
     const q=new THREE.Quaternion().setFromEuler(hv?new THREE.Euler(0,0,0,'YXZ'):new THREE.Euler(head.pitch*DEG,-head.yaw*DEG,0,'YXZ')); camera.quaternion.copy(A.quaternion).multiply(q);
@@ -410,7 +410,7 @@ function frame(now){
   if(state!=='menu'){ statusLine(); warnbar(); helper(); if(now-(FS._flowT||0)>500){FS._flowT=now;flowPanel();} }
   if(toastT&&now-toastT>toastDur){$('toast').style.opacity=0;toastT=0;}
   FS.audio.update(dtR);
-  if(!(FS.dep3d&&FS.dep3d.on))W.render(camera); hudDraw();
+  W.render(camera); hudDraw();
 }
 
 
@@ -743,7 +743,7 @@ function depRender(flipI){ const r=$('depRows'); if(!r)return; r.innerHTML=DEP.m
 function depMove(dir){ let i=depSel; for(let n=0;n<DEP.length;n++){ i=(i+dir+DEP.length)%DEP.length; if(!(DEP[i].id==='expert'&&!EXPERT_ON))break; } if(i!==depSel){ const o=depSel; depSel=i; depRender([o,i]); FS.audio&&FS.audio.click&&FS.audio.click(); } }
 function depShow(){ document.body.classList.add('dep'); dep3dOn(true); $('setPanel').classList.remove('open'); $('dep').classList.remove('set'); $('board').style.display=''; const m=DEP.findIndex(d=>d.mode===opt.mode); if(m>=0&&!(DEP[m].id==='expert'&&!EXPERT_ON))depSel=m; depRender(); const b=$('depRows').children[depSel]; b&&b.focus({preventScroll:true}); }
 function depHide(){ document.body.classList.remove('dep'); dep3dOn(false); }
-function dep3dOn(on){ const D=FS.dep3d; if(!D)return; if(!on){ D.stop(); $('dep').classList.remove('gl'); return; } if(/[?&]nodep3d\b/.test(location.search))return; let ok=false; try{ ok=D.start($('depGL'),depGate(opt.from+'free')); }catch(e){ console.warn('gate scene failed',e); try{ D.stop(); }catch(_){} } $('dep').classList.toggle('gl',!!ok); }
+function dep3dOn(on){ $('dep').classList.add('live'); }
 function depBoard(i){ const d=DEP[i]; if(!d||(d.id==='expert'&&!EXPERT_ON))return;
   if(d.id==='settings'){ setOpen(); return; }
   if(d.id==='learn'){ depHide(); TUT.startLesson(0); return; }

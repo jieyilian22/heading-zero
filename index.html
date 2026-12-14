@@ -63,8 +63,8 @@ button,select,input{font:inherit;color:inherit}
 .qrc .ft{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 26px 18px 46px;margin-top:14px;border-top:1px dashed #c9bfa8;font:12px "B612 Mono",monospace;color:#6b6455}
 .qrc .ft button{font:700 16px "Barlow Condensed","B612",sans-serif;letter-spacing:2px;padding:10px 22px;border-radius:6px;cursor:pointer;min-height:44px;border:1px solid #b9b09a;background:linear-gradient(#fff,#efe9da);color:#1b2433;box-shadow:0 2px 0 #c9bfa8}.qrc .ft button.pri{background:linear-gradient(#22375e,#12213b);color:#fff;border-color:#0b1528;box-shadow:0 3px 0 #0b1528,0 6px 12px rgba(18,33,59,.35)}
 @media(max-width:600px){#reportCard.qrcCard{padding:26px 8px 8px}#reportCard.qrcCard::before{width:130px}.qrc::before{display:none}.qrc .top,.qrc .grp,.qrc .ft{padding-left:16px;padding-right:16px}.qrc .top::after{left:16px}.qrc .tip{margin-left:16px;margin-right:16px}.qrc .top h2{font-size:30px}.qrc .k{width:74px}.qrc .k b{min-width:58px;height:56px;font-size:24px}.qrc .k b.w{font-size:13px}.qrc .grp{gap:18px;padding-top:22px}.qrc .tip i{flex-shrink:0}.qrc .ft>span:first-child{display:none}.qrc .ft{justify-content:flex-end}.qrc .ft button{padding:8px 14px;font-size:14px;letter-spacing:1px}.qrc .tabs button{padding:6px 9px;font-size:12px;letter-spacing:1px}.qrc .top small{letter-spacing:1.5px}}
-#hudc{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:4;display:none}body.hudview #hudc{display:block}#hudc{filter:drop-shadow(0 0 2px rgba(120,255,170,.9)) drop-shadow(0 0 9px rgba(88,255,143,.45))}
-#hudGlass{position:fixed;left:50%;top:7vh;width:min(70vw,980px);height:76vh;transform:translateX(-50%);z-index:3;pointer-events:none;display:none;border-radius:18px 18px 28px 28px;background:linear-gradient(115deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,0) 22%,rgba(255,255,255,0) 64%,rgba(255,255,255,.05) 70%,rgba(255,255,255,0) 78%),linear-gradient(rgba(40,255,140,.045),rgba(40,255,140,.02)),repeating-linear-gradient(0deg,rgba(0,0,0,.05) 0 1px,transparent 1px 3px);box-shadow:inset 0 0 0 2px rgba(190,220,210,.16),inset 0 0 40px rgba(88,255,143,.06),0 0 0 1px rgba(0,0,0,.25)}
+#hudc{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:4;display:none}body.hudview #hudc{display:block}#hudc{filter:drop-shadow(0 0 1px rgba(150,255,190,.8)) drop-shadow(0 0 6px rgba(88,255,143,.28))}
+#hudGlass{position:fixed;left:50%;top:7vh;width:min(70vw,980px);height:76vh;transform:translateX(-50%);z-index:3;pointer-events:none;display:none;border-radius:18px 18px 28px 28px;background:linear-gradient(115deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,0) 22%,rgba(255,255,255,0) 64%,rgba(255,255,255,.05) 70%,rgba(255,255,255,0) 78%),linear-gradient(rgba(40,255,140,.02),rgba(40,255,140,.01));box-shadow:inset 0 0 0 1px rgba(190,220,210,.22),inset 0 0 30px rgba(88,255,143,.05)}
 #hudGlass::before{content:"";position:absolute;left:12%;right:12%;top:-7vh;height:calc(7vh - 6px);border-radius:0 0 14px 14px;background:linear-gradient(#1a1d22,#2c3038 70%,#3b4049);box-shadow:0 6px 14px rgba(0,0,0,.6),inset 0 -2px 0 rgba(255,255,255,.12)}
 #hudGlass::after{content:"";position:absolute;left:calc(50% - 40px);top:-6px;width:80px;height:8px;border-radius:4px;background:radial-gradient(ellipse at 50% 0,rgba(120,255,170,.9),rgba(88,255,143,.2) 60%,transparent 70%)}
 body.hudview #hudGlass{display:block}body.hudview #dials,body.hudview #minis{display:none!important}
@@ -114,8 +114,9 @@ body.title #title{display:block}
 @media(prefers-reduced-motion:reduce){#title *,#title canvas#titleGL{animation:none!important;opacity:1}}
 /* ---------- departures (mode select): an airport gate at dusk, the menu is the departures board ---------- */
 #dep{position:fixed;inset:0;z-index:20;display:none;overflow:hidden;background:linear-gradient(#0c1634 0%,#2b2754 30%,#7a3f5c 47%,#d4693d 58%,#f0a860 62%,#1a1c24 62.1%,#101217 100%);font-family:"B612",system-ui,sans-serif}
-body.dep #dep{display:block}#depGL{position:absolute;inset:0;width:100%;height:100%;display:none}#dep.gl #depGL{display:block}#dep.gl>.hills,#dep.gl>.glow,#dep.gl>.lead,#dep.gl>.term,#dep.gl>.plane{display:none}
-#dep .glass{position:absolute;inset:0;pointer-events:none;display:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.035) 38%,transparent 46%,transparent 62%,rgba(255,255,255,.025) 68%,transparent 74%),radial-gradient(ellipse 90% 80% at 60% 50%,transparent 50%,rgba(0,0,0,.55))}#dep.gl .glass{display:block}body.dep #menu{display:none!important}
+body.dep #dep{display:block}
+#dep.live{background:transparent}#dep.live>.hills,#dep.live>.glow,#dep.live>.lead,#dep.live>.term,#dep.live>.plane{display:none}#dep.live .glass{display:block}#dep.live::before{content:"";position:absolute;inset:0;z-index:-1;background:#02060e;pointer-events:none;animation:livein 1.6s 1.2s ease-out forwards}@keyframes livein{to{opacity:0;visibility:hidden}}body:not(.cesium) #dep.live::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;backdrop-filter:blur(5px) brightness(.55) saturate(.8)}
+#dep .glass{position:absolute;inset:0;pointer-events:none;display:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.035) 38%,transparent 46%,transparent 62%,rgba(255,255,255,.025) 68%,transparent 74%),radial-gradient(ellipse 90% 80% at 60% 50%,transparent 50%,rgba(0,0,0,.55))}body.dep #menu{display:none!important}
 #dep .hills{position:absolute;left:0;right:0;top:calc(62% - 70px);height:70px;background:linear-gradient(transparent,rgba(30,24,40,.9));clip-path:polygon(0 60%,6% 40%,10% 55%,22% 30%,24% 52%,40% 45%,41% 18%,42% 18%,43% 45%,60% 50%,75% 36%,88% 52%,100% 44%,100% 100%,0 100%)}
 #dep .glow{position:absolute;left:0;right:0;top:62%;bottom:0;background:linear-gradient(rgba(240,168,96,.16),transparent 35%)}
 #dep .lead{position:absolute;left:38%;right:-10%;top:84%;height:5px;background:#e9b400;opacity:.75;transform:rotate(-3deg)}
@@ -183,7 +184,7 @@ body.dep #dep{display:block}#depGL{position:absolute;inset:0;width:100%;height:1
 #brief>h1,#brief>.sub,#brief>.modeh,#brief>#modeSeg{display:none}
 #setPanel{position:absolute;inset:0;display:none;flex-direction:column;padding:clamp(16px,4vh,44px) clamp(14px,5vw,80px) 0;color:#e6eefa;font-family:"B612",sans-serif;overflow:auto;background:linear-gradient(90deg,rgba(2,6,14,.86),rgba(2,6,14,.6) 55%,rgba(2,6,14,.35)),repeating-linear-gradient(0deg,rgba(124,200,255,.025) 0 1px,transparent 1px 3px)}
 #setPanel.open{display:flex}#dep.set{background:#02060e}#dep.set>.hills,#dep.set>.glow,#dep.set>.lead,#dep.set>.term,#dep.set>.plane,#dep.set>#acars,#dep.set>#stub{display:none}
-#dep.set #depGL{filter:blur(7px) brightness(.55) saturate(.8);transform:scale(1.04);transition:filter .4s}
+#dep.live.set{background:transparent}#dep.live.set .glass{display:none}#setPanel{backdrop-filter:blur(8px)}
 #setPanel>*{max-width:1240px;width:100%;margin:0 auto}
 #setPanel .sh{display:flex;align-items:flex-end;gap:22px;padding:0 0 14px;border-bottom:1px solid rgba(124,200,255,.25);animation:sin .5s both}
 #setPanel h2{border:0;margin:0;padding:0;font:700 clamp(38px,5vw,64px)/.9 "Barlow Condensed","B612",sans-serif;color:#fff;letter-spacing:3px;text-shadow:0 0 24px rgba(124,200,255,.35)}#setPanel h2 i{font-style:normal;color:#7cc8ff;margin-left:6px}
@@ -431,7 +432,7 @@ body:not(.cockpitview) #bSimple{display:none!important}
   <div class="cr" aria-hidden="true">EARTH TEXTURES: SOLAR SYSTEM SCOPE (CC BY 4.0)</div>
 </div>
 <div id="dep" aria-label="Departures">
-  <canvas id="depGL" aria-hidden="true"></canvas><div class="glass" aria-hidden="true"></div>
+  <div class="glass" aria-hidden="true"></div>
   <div class="hills"></div><div class="glow"></div><div class="lead"></div><div class="term"></div>
   <div class="plane" aria-hidden="true"><div class="bridge"></div><div class="leg"></div><div class="shadow"></div><img src="scenery/a320-gate.webp" alt=""></div>
   <section id="board" aria-label="Choose how to fly">
@@ -542,22 +543,21 @@ body:not(.cockpitview) #bSimple{display:none!important}
   <div class="btns"><button class="pri" onclick="document.getElementById('help').style.display='none'">Close</button></div>
 </div></div>
 <script>window.FS={};</script>
-<script src="lib/three.min.js"></script>
-<script src="title3d.js"></script>
-<script src="dep3d.js"></script>
+<script src="lib/three.min.js?v=20261214d"></script>
+<script src="title3d.js?v=20261214d"></script>
 <link rel="stylesheet" href="cesium/Widgets/widgets.css">
 <script>window.CESIUM_BASE_URL="cesium/";</script>
-<script src="cesium/Cesium.js"></script>
-<script src="airports.js"></script><script src="tod.js"></script>
-<script src="terrain.js"></script>
-<script src="sim.js"></script>
-<script src="displays.js"></script>
-<script src="mcdu.js"></script>
-<script src="cockpit.js"></script>
-<script src="landmarks.js"></script><script src="suburb.js"></script>
-<script src="fgplane.js"></script>
-<script src="cesiumworld.js"></script><script src="world.js"></script><script src="gauges.js"></script>
-<script src="learn.js"></script>
-<script src="nav.js"></script><script src="main.js"></script>
+<script src="cesium/Cesium.js?v=20261214d"></script>
+<script src="airports.js?v=20261214d"></script><script src="tod.js?v=20261214d"></script>
+<script src="terrain.js?v=20261214d"></script>
+<script src="sim.js?v=20261214d"></script>
+<script src="displays.js?v=20261214d"></script>
+<script src="mcdu.js?v=20261214d"></script>
+<script src="cockpit.js?v=20261214d"></script>
+<script src="landmarks.js?v=20261214d"></script><script src="suburb.js?v=20261214d"></script>
+<script src="fgplane.js?v=20261214d"></script>
+<script src="cesiumworld.js?v=20261214d"></script><script src="world.js?v=20261214d"></script><script src="gauges.js?v=20261214d"></script>
+<script src="learn.js?v=20261214d"></script>
+<script src="nav.js?v=20261214d"></script><script src="main.js?v=20261214d"></script>
 </body>
 </html>
