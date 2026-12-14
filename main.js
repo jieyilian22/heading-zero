@@ -767,16 +767,26 @@ const SET=[
 const SD={tab:0,row:0,d:{}};
 function setVals(){ const sc=$('scenery'); return {wx:opt.wx,start:opt.start,fullCockpit:!!opt.fullCockpit,realStick:!!opt.realStick,keys:0,scenery:sc?sc.value:'real',lmLabels:opt.lmLabels!==false,vol:opt.vol==null?100:opt.vol}; }
 function setRowsOf(t){ return SET.filter(r=>r.t===t); }
-function setRender(){ const P=$('setPanel'); P.className='open tab'+SD.tab;
+const SET_IC={wx:'<path d="M18 46h30a10 10 0 0 0 0-20 14 14 0 0 0-27-3A11 11 0 0 0 18 46z"/><path d="M22 54l-3 5M32 54l-3 5M42 54l-3 5"/>',
+  start:'<path d="M26 60l6-56M38 60l-6-56"/><path d="M32 52v-6M32 38v-6M32 24v-6M32 12v-4"/>',
+  fullCockpit:'<rect x="8" y="14" width="48" height="36" rx="3"/><circle cx="20" cy="26" r="4"/><circle cx="32" cy="26" r="4"/><circle cx="44" cy="26" r="4"/><path d="M16 40h8M28 40h8M40 40h8"/>',
+  realStick:'<path d="M32 40V14"/><rect x="26" y="6" width="12" height="12" rx="4"/><path d="M14 56h36l-4-16H18z"/>',
+  keys:'<rect x="6" y="18" width="52" height="30" rx="3"/><path d="M14 27h4M24 27h4M34 27h4M44 27h6M14 36h4M24 36h16M46 36h4"/>',
+  scenery:'<path d="M6 56h52"/><path d="M12 56V30h10v26M26 56V16h12v40M42 56V26h10v30"/><path d="M30 22h4M30 30h4M30 38h4"/>',
+  lmLabels:'<path d="M32 58s16-16 16-30a16 16 0 0 0-32 0c0 14 16 30 16 30z"/><circle cx="32" cy="28" r="6"/>',
+  vol:'<path d="M10 26h10l14-12v36L20 38H10z"/><path d="M42 24a12 12 0 0 1 0 16M48 18a20 20 0 0 1 0 28"/>'};
+function setRender(){ const P=$('setPanel'); P.className='open tab'+SD.tab+(SD.anim?' anim':'');
   $('setTabs').innerHTML=SET_TABS.map((n,i)=>`<button role="tab" aria-selected="${i===SD.tab}" data-t="${i}">${n}</button>`).join('');
   const rows=setRowsOf(SD.tab); SD.row=clamp(SD.row,0,rows.length-1);
   $('setRows').innerHTML=rows.map((r,i)=>{ const v=SD.d[r.k];
-    const ctl=r.bar?`<div class="bar"><input type="range" min="0" max="100" step="5" value="${v}" aria-label="${r.n}" data-k="${r.k}"><span>${v}</span></div>`
-      :r.o.length===1?`<div class="sel"><b>${esc(r.o[0][1])}</b></div>`:`<div class="sel"><button aria-label="Previous" data-k="${r.k}" data-d="-1">◀</button><b>${esc((r.o.find(o=>o[0]===v)||r.o[0])[1])}</b><button aria-label="Next" data-k="${r.k}" data-d="1">▶</button></div>`;
-    return `<div class="srow${i===SD.row?' on':''}" data-i="${i}"><div class="n">${esc(r.n)}</div>${ctl}</div>`; }).join('');
-  const r=rows[SD.row]; $('setHelp').innerHTML=r?`<b>${esc(r.n)}:</b> ${r.h}`:''; }
+    const oi=r.o?Math.max(0,r.o.findIndex(o=>o[0]===v)):0, pips=r.o&&r.o.length>1?`<span class="pips">${r.o.map((o,j)=>`<i class="${j===oi?'on':''}"></i>`).join('')}</span>`:'';
+    const ctl=r.bar?`<div class="bar"><input type="range" min="0" max="100" step="5" value="${v}" style="--v:${v}" aria-label="${r.n}" data-k="${r.k}"><span>${v}</span></div>`
+      :r.o.length===1?`<div class="sel"><span class="v"><b>${esc(r.o[0][1])}</b></span></div>`:`<div class="sel"><button aria-label="Previous" data-k="${r.k}" data-d="-1">◀</button><span class="v"><b>${esc(r.o[oi][1])}</b>${pips}</span><button aria-label="Next" data-k="${r.k}" data-d="1">▶</button></div>`;
+    return `<div class="srow${i===SD.row?' on':''}" data-i="${i}" style="--i:${i}"><div class="n">${esc(r.n)}</div>${ctl}</div>`; }).join('');
+  const r=rows[SD.row]; $('setAboutT').textContent=r?r.n:''; $('setHelp').innerHTML=r?r.h:''; $('setIc').innerHTML=r?`<svg viewBox="0 0 64 64">${SET_IC[r.k]||''}</svg>`:'';
+  $('setCur').innerHTML=r&&r.o&&r.o.length>1?r.o.map(o=>`<div class="${o[0]===SD.d[r.k]?'on':''}">${esc(o[1])}</div>`).join(''):r&&r.bar?`<div class="on">${SD.d[r.k]}%</div>`:''; }
 function setStep(k,d){ const r=SET.find(x=>x.k===k); if(!r||(r.o&&r.o.length<2))return; if(r.bar){ SD.d[k]=clamp(SD.d[k]+d*10,0,100); } else { const i=r.o.findIndex(o=>o[0]===SD.d[k]); SD.d[k]=r.o[(i+d+r.o.length)%r.o.length][0]; } setRender(); }
-function setOpen(){ dep3dOn(false); SD.d=setVals(); SD.tab=0; SD.row=0; $('dep').classList.add('set'); $('board').style.display='none'; todRender($('todSet'),false); setRender(); const b=$('setTabs').children[0]; b&&b.focus(); }
+function setOpen(){ SD.anim=true; clearTimeout(SD.at); SD.at=setTimeout(()=>{ SD.anim=false; $('setPanel').classList.remove('anim'); },900); SD.d=setVals(); SD.tab=0; SD.row=0; $('dep').classList.add('set'); $('board').style.display='none'; todRender($('todSet'),false); setRender(); const b=$('setTabs').children[0]; b&&b.focus(); }
 function setApply(){ const d=SD.d; let wx=opt.wx!==d.wx; opt.wx=d.wx; opt.start=d.start; opt.realStick=d.realStick; opt.lmLabels=d.lmLabels; lmLabelsOn=d.lmLabels; opt.vol=d.vol; if(AU.master)AU.master.gain.value=0.6*d.vol/100;
   if(!!opt.fullCockpit!==d.fullCockpit){ opt.fullCockpit=d.fullCockpit; try{cockpitSimplify();}catch(e){} }
   $('start').value=opt.start; $('wx').value=opt.wx; if(wx)fillRwys(true);
@@ -786,12 +796,13 @@ function setKey(e){ const rows=setRowsOf(SD.tab); if(e.target&&e.target.type==='
   if(e.code==='Escape'){ e.preventDefault(); depShow(); }
   else if(e.code==='ArrowDown'||e.code==='ArrowUp'){ e.preventDefault(); SD.row=clamp(SD.row+(e.code==='ArrowDown'?1:-1),0,rows.length-1); setRender(); }
   else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){ e.preventDefault(); const r=rows[SD.row]; if(r)setStep(r.k,e.code==='ArrowRight'?1:-1); }
+  else if(e.code==='KeyR'){ e.preventDefault(); $('setReset').click(); }
   else if(e.code==='KeyQ'||e.code==='KeyE'){ e.preventDefault(); SD.tab=(SD.tab+(e.code==='KeyE'?1:3))%4; SD.row=0; setRender(); }
   else if(e.code==='Enter'&&!(e.target&&e.target.tagName==='BUTTON')){ e.preventDefault(); setApply(); } }
 function setBind(){ const P=$('setPanel');
   $('setTabs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; SD.tab=+b.dataset.t; SD.row=0; setRender(); });
   $('setRows').addEventListener('click',e=>{ const row=e.target.closest('.srow'); if(row){ SD.row=+row.dataset.i; } const b=e.target.closest('button[data-k]'); if(b)setStep(b.dataset.k,+b.dataset.d); else if(row&&!e.target.closest('input'))setRender(); });
-  $('setRows').addEventListener('input',e=>{ if(e.target.dataset.k){ SD.d[e.target.dataset.k]=+e.target.value; const sp=e.target.nextElementSibling; if(sp)sp.textContent=e.target.value; } });
+  $('setRows').addEventListener('input',e=>{ if(e.target.dataset.k){ SD.d[e.target.dataset.k]=+e.target.value; const sp=e.target.nextElementSibling; if(sp)sp.textContent=e.target.value; e.target.style.setProperty('--v',e.target.value); const c=$('setCur'); if(c)c.innerHTML=`<div class="on">${e.target.value}%</div>`; } });
   $('setReset').onclick=()=>{ SD.d={wx:'calm',start:'runway',fullCockpit:false,realStick:false,keys:0,scenery:'real',lmLabels:true,vol:100}; opt.tod='day'; todApply(false); setRender(); };
   $('setBack').onclick=depShow; $('setApply').onclick=setApply; }
 
