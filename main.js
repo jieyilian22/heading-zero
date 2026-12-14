@@ -647,6 +647,11 @@ function todAll(){ todRender($('todSet'),false); todRender($('todMenu'),false); 
 let todT=0; function todClock(now){ if(now-todT<1000)return; todT=now; const b=$('bTime'); if(state!=='menu'&&b&&W.clock){ const t='🕑 '+W.clock().label; if(b.textContent!==t)b.textContent=t; }
   if(now%30000<1000){ /* keep the Now times fresh */ const ae=document.activeElement; if(state==='menu'&&!(ae&&ae.type==='range'))todRender(opt.mode==='kids'?$('todKid'):$('todMenu'),false); } }
 
+/* ---------------- title screen ---------------- */
+function titleShow(){ document.body.classList.add('title'); if(matchMedia('(hover:none)').matches)$('titleGo').textContent='▸ TAP TO CONTINUE ◂'; $('title').focus({preventScroll:true});
+  const go=e=>{ if(e&&e.type==='keydown'&&(e.ctrlKey||e.metaKey||e.altKey||e.key==='Tab'))return; if(e)e.preventDefault&&e.preventDefault(); document.body.classList.remove('title'); removeEventListener('keydown',go,true); $('title').removeEventListener('click',go); depShow(); if(e&&e.stopImmediatePropagation)e.stopImmediatePropagation(); };
+  addEventListener('keydown',go,true); $('title').addEventListener('click',go); }
+
 /* ---------------- departures board (mode select) ---------------- */
 const DEP=[
   {id:'free',name:'FREE FLIGHT',mode:'casual',title:'FLIGHT PLAN',txt:'PICK YOUR ROUTE, TIME OF DAY AND WEATHER.\nTIPS EXPLAIN THE COCKPIT AS YOU GO.'},
@@ -807,7 +812,7 @@ function boot(){
   buildMenu(); preview();
   cockpitRoot=FS.cockpit.build(); W.aircraft.add(cockpitRoot); cockpitRoot.position.set(0,1.0,-14.8);
   $('loading').style.display='none';
-  kidBind(); flyPadBind(); $('tutBtn').onclick=()=>TUT.startLesson(0); depBind(); rmBind(); depShow();
+  kidBind(); flyPadBind(); $('tutBtn').onclick=()=>TUT.startLesson(0); depBind(); rmBind(); if(/[?&]notitle\b/.test(location.search))depShow(); else titleShow();
   requestAnimationFrame(frame);
 }
 FS.dbg={opt,startFlight,setView,fillRwys,simpleUI,TUT,kidLand,kidGo,LG,get state(){return state;},get view(){return view;}};
