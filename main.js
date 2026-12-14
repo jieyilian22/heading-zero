@@ -323,7 +323,7 @@ $('bPause').onclick=togglePause;
 setInterval(()=>{if(state==='flight')rateUI();},500);
 $('bSkip').onclick=()=>{$('bSkip').blur();skipToDescent();};
 $('bMenu').onclick=toMenu;
-function toMenu(){ state='menu'; document.body.classList.remove('kidsfly','kidfly2','kidland','inflight'); kidSay&&$('kidSay')&&($('kidSay').style.display='none'); TUT.on=false; TUT.render(); $('menu').style.display='grid'; $('hud').style.display='none'; $('report').style.display='none'; hideTip(); preview(); }
+function toMenu(){ state='menu'; document.body.classList.remove('kidsfly','kidfly2','kidland','inflight'); kidSay&&$('kidSay')&&($('kidSay').style.display='none'); TUT.on=false; TUT.render(); $('menu').style.display='grid'; $('hud').style.display='none'; $('report').style.display='none'; hideTip(); preview(); depShow(); }
 
 function statusLine(){
   const d=S.d; if(!d)return; const a=d.att;
@@ -647,6 +647,48 @@ function todAll(){ todRender($('todMenu'),false); todRender($('todKid'),false); 
 let todT=0; function todClock(now){ if(now-todT<1000)return; todT=now; const b=$('bTime'); if(state!=='menu'&&b&&W.clock){ const t='🕑 '+W.clock().label; if(b.textContent!==t)b.textContent=t; }
   if(now%30000<1000){ /* keep the Now times fresh */ const ae=document.activeElement; if(state==='menu'&&!(ae&&ae.type==='range'))todRender(opt.mode==='kids'?$('todKid'):$('todMenu'),false); } }
 
+/* ---------------- departures board (mode select) ---------------- */
+const DEP=[
+  {id:'free',name:'FREE FLIGHT',mode:'casual',title:'FLIGHT PLAN',txt:'PICK YOUR ROUTE, TIME OF DAY AND WEATHER.\nTIPS EXPLAIN THE COCKPIT AS YOU GO.'},
+  {id:'explore',name:'EXPLORE A CITY',mode:'kids',title:'EXPLORE A CITY',txt:'START IN THE AIR OVER A CITY AND FLY\nAROUND ITS LANDMARKS. SIMPLE CONTROLS.\nYOU CAN\'T CRASH.'},
+  {id:'learn',name:'LEARN TO FLY',txt:'YOUR FIRST FLIGHT IN ABOUT 3 MINUTES.\nTHE GAME SHOWS YOU EACH STEP.'},
+  {id:'expert',name:'EXPERT',mode:'study',title:'EXPERT FLIGHT PLAN',txt:'COLD AND DARK STARTS, REAL AIRBUS\nPROCEDURES AND STRICT LIMITS.\nIN DEVELOPMENT.'},
+  {id:'settings',name:'SETTINGS',txt:'SCENERY AND DISPLAY OPTIONS.'}];
+let depSel=0;
+function depGate(ic){ let h=0; for(const c of ic)h=(h*31+c.charCodeAt(0))%997; return 'ABCD'[h%4]+(1+h%9); }
+function depClock(){ try{ return W.clock().label.toUpperCase(); }catch(e){ return '--:--'; } }
+function depHHMM(add){ try{ const c=W.clock(), h=FS.tod.localHour(c.ms+add*60000,c.place); const hh=Math.floor(h+1e-6), mm=Math.floor((h-hh)*60+1e-4); return String(hh).padStart(2,'0')+':'+String(add?mm-mm%5:mm).padStart(2,'0'); }catch(e){ return '--:--'; } }
+function depRow(d,i){ const on=i===depSel, dis=d.id==='expert'&&!EXPERT_ON;
+  const st=d.id==='settings'?'OPEN':dis?'SOON':d.id==='expert'?'PREVIEW':on?'BOARDING':'ON TIME';
+  const cls=st==='BOARDING'?'go':st==='SOON'?'soon':'';
+  const t=d.id==='settings'||dis?'--:--':depHHMM(15+i*15);
+  const fl=s=>s.split(' ').map(w=>`<span class="fl">${esc(w)}</span>`).join('');
+  return `<button class="row${on?' on':''}" data-i="${i}" ${dis?'disabled aria-disabled="true"':''} aria-current="${on}"><div>${fl(t)}</div><div>${fl(d.name)}</div><div>${fl(d.id==='settings'?'-':depGate(opt.from+d.id))}</div><div class="st ${cls}">${fl(st)}</div></button>`; }
+function depRender(flipI){ const r=$('depRows'); if(!r)return; r.innerHTML=DEP.map(depRow).join('');
+  if(flipI!=null){ const el=r.children[flipI]; if(el){ el.classList.add('flip'); } }
+  const d=DEP[depSel]; $('depClock').textContent=cityName(opt.from).toUpperCase()+' · '+depClock();
+  $('acars').innerHTML=`<div class="t">ACARS MSG ${String(140+depSel).padStart(4,'0')} / ${esc(depClock())}</div><div class="h">${esc(d.name)}</div>${esc(d.txt)}${d.mode==='casual'?'\nA/C: A320NEO   FROM: '+esc(opt.from):''}<div class="go">&gt; ${d.id==='settings'?'PRESS ENTER TO OPEN':'PRESS ENTER TO BOARD'}</div>`;
+  $('stubGate').textContent=d.id==='settings'?'-':depGate(opt.from+d.id); $('stubTime').textContent=depHHMM(0); $('stubFrom').textContent=opt.from;
+  const w=windFor(), wx={calm:'FEW CLOUDS',light:'LIGHT WIND',moderate:'XWIND 15KT',strong:'GUSTS 25KT'}[opt.wx]||'';
+  $('stubWx').textContent=String(w.dir).padStart(3,'0')+'/'+w.spd+'KT · '+wx; }
+function depMove(dir){ let i=depSel; for(let n=0;n<DEP.length;n++){ i=(i+dir+DEP.length)%DEP.length; if(!(DEP[i].id==='expert'&&!EXPERT_ON))break; } if(i!==depSel){ depSel=i; depRender(i); FS.audio&&FS.audio.click&&FS.audio.click(); } }
+function depShow(){ document.body.classList.add('dep'); $('setPanel').classList.remove('open'); $('board').style.display=''; const m=DEP.findIndex(d=>d.mode===opt.mode); if(m>=0&&!(DEP[m].id==='expert'&&!EXPERT_ON))depSel=m; depRender(); const b=$('depRows').children[depSel]; b&&b.focus({preventScroll:true}); }
+function depHide(){ document.body.classList.remove('dep'); }
+function depBoard(i){ const d=DEP[i]; if(!d||(d.id==='expert'&&!EXPERT_ON))return;
+  if(d.id==='settings'){ $('board').style.display='none'; $('setPanel').classList.add('open'); $('setBack').focus(); return; }
+  if(d.id==='learn'){ depHide(); TUT.startLesson(0); return; }
+  opt.mode=d.mode; $('planTitle').textContent=d.title; document.querySelectorAll('#modeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===opt.mode)); simpleUI(); preview(); depHide(); $('planBack').focus(); }
+function depBind(){ const sr=$('sceneryRow'); if(sr)$('setBody').appendChild(sr);
+  $('depRows').addEventListener('click',e=>{ const b=e.target.closest('.row'); if(!b||b.disabled)return; depSel=+b.dataset.i; depBoard(depSel); });
+  $('depRows').addEventListener('mouseover',e=>{ const b=e.target.closest('.row'); if(!b||b.disabled||+b.dataset.i===depSel)return; depSel=+b.dataset.i; depRender(depSel); });
+  $('planBack').onclick=depShow; $('setBack').onclick=depShow;
+  window.addEventListener('keydown',e=>{ if(state!=='menu'||$('kidMap').style.display==='flex'||$('report').style.display==='grid')return;
+    if(document.body.classList.contains('dep')){ if($('setPanel').classList.contains('open')){ if(e.code==='Escape'){ e.preventDefault(); depShow(); } return; }
+      if(e.code==='ArrowDown'||e.code==='ArrowUp'){ e.preventDefault(); depMove(e.code==='ArrowDown'?1:-1); const b=$('depRows').children[depSel]; b&&b.focus({preventScroll:true}); }
+      else if(e.code==='Enter'||e.code==='NumpadEnter'){ e.preventDefault(); depBoard(depSel); } return; }
+    if(e.code==='Escape'&&!(e.target&&e.target.tagName==='SELECT')){ e.preventDefault(); depShow(); } });
+  setInterval(()=>{ if(document.body.classList.contains('dep')&&state==='menu')depRender(); },20000); }
+
 /* ---------------- boot ---------------- */
 function boot(){
   if(!window.THREE){ $('loading').textContent='Could not load the 3D library. Check your connection and reload.'; return; }
@@ -655,7 +697,7 @@ function boot(){
   buildMenu(); preview();
   cockpitRoot=FS.cockpit.build(); W.aircraft.add(cockpitRoot); cockpitRoot.position.set(0,1.0,-14.8);
   $('loading').style.display='none';
-  kidBind(); flyPadBind(); $('tutBtn').onclick=()=>TUT.startLesson(0); setTimeout(welcomeTutorial,600);
+  kidBind(); flyPadBind(); $('tutBtn').onclick=()=>TUT.startLesson(0); depBind(); depShow();
   requestAnimationFrame(frame);
 }
 FS.dbg={opt,startFlight,setView,fillRwys,simpleUI,TUT,kidLand,kidGo,LG,get state(){return state;},get view(){return view;}};
