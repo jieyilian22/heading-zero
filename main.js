@@ -834,7 +834,10 @@ function rmDraw(){ if(!RM.open)return; const vp=$('rmVp'), z=RM.z, W2=RMW*z, w=v
   h+=lb;
   $('rmPins').innerHTML=h;
   let sv=''; if(RM.mode==='route'&&opt.from!==opt.to&&sim.APT[opt.from]&&sim.APT[opt.to]){ const A=AIRPORTS.find(x=>x.icao===opt.from), B=AIRPORTS.find(x=>x.icao===opt.to);
-    const pts=rmGC(A,B,72).map(([la,lo])=>[RM.tx+(lo+180)/360*W2,RM.ty+(90-la)/180*RMH*z]); for(let k=-1;k<=1;k++){ const off=k*W2; sv+=`<path d="M${pts.map(p=>(p[0]+off).toFixed(1)+','+p[1].toFixed(1)).join(' L')}" fill="none" stroke="#ffd166" stroke-width="2.6" stroke-dasharray="7 6"/>`; } }
+    const pts=rmGC(A,B,72).map(([la,lo])=>[RM.tx+(lo+180)/360*W2,RM.ty+(90-la)/180*RMH*z]); const mi=36, m0=pts[mi], m1=pts[mi+1], ang=Math.atan2(m1[1]-m0[1],m1[0]-m0[0])*180/Math.PI+90;
+    for(let k=-1;k<=1;k++){ const off=k*W2, d='M'+pts.map(p=>(p[0]+off).toFixed(1)+','+p[1].toFixed(1)).join(' L');
+      sv+=`<path class="glow" d="${d}" fill="none" stroke="rgba(255,209,102,.55)" stroke-width="7"/><path d="${d}" fill="none" stroke="rgba(10,14,24,.6)" stroke-width="4"/><path class="dash" d="${d}" fill="none" stroke="#ffd166" stroke-width="2.6" stroke-dasharray="9 4" stroke-linecap="round"/>`
+        +`<g transform="translate(${(m0[0]+off).toFixed(1)},${m0[1].toFixed(1)}) rotate(${ang.toFixed(1)}) scale(1.15)"><path d="M0-10.5c.8 0 1.3.9 1.3 2v5.4l8.4 4.7v2L1.3 1.1V6l2.4 1.8v1.6L0 8.5l-3.7.9V7.8L-1.3 6V1.1l-8.4 2.5v-2l8.4-4.7v-5.4c0-1.1.5-2 1.3-2z" fill="#fff" stroke="#0b1424" stroke-width="1"/></g>`; } }
   $('rmSvg').innerHTML=sv; rmCardPos(); rmSummary(); }
 function rmSummary(){ const r=$('rmRoute'); if(RM.mode==='explore'){ r.textContent='EXPLORE '+cityName(opt.from).toUpperCase()+'  '+opt.from; return; }
   if(opt.from===opt.to){ r.textContent='FROM '+opt.from+'  ·  PICK A DESTINATION'; return; }
@@ -847,7 +850,31 @@ function rmCard(ic){ const a=AIRPORTS.find(x=>x.icao===ic), c=$('rmCard'); if(!a
   c.classList.add('show'); rmCardPos(); }
 function rmCardPos(){ const c=$('rmCard'); if(!RM.sel||!c.classList.contains('show'))return; const a=AIRPORTS.find(x=>x.icao===RM.sel); const vp=$('rmVp'); let [sx,sy]=rmScreen(a.lat,a.lon);
   let x=sx+18, y=sy-c.offsetHeight-14; if(x+c.offsetWidth>vp.clientWidth-64)x=sx-c.offsetWidth-18; if(y<8)y=sy+18; c.style.left=Math.max(8,x)+'px'; c.style.top=Math.min(vp.clientHeight-c.offsetHeight-8,y)+'px'; }
-function rmOpen(mode){ RM.mode=mode; RM.back={from:opt.from,to:opt.to,kidFree:opt.kidFree}; RM.open=true; $('rmap').classList.add('open'); $('rmLegRoute').style.display=mode==='route'?'':'none';
+function rmImg(src){ return new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=src; }); }
+// The route map: 4K day imagery, terrain shading from the bump map, and the real day/night line with city lights.
+async function rmPaint(){ const key=Math.floor((W.time&&W.time.ms||Date.now())/600000); if(RM.painted===key)return; RM.painted=key;
+  const c0=$('rmC0'), c1=$('rmC1'), D=matchMedia('(pointer:coarse)').matches?2048:4096;
+  try{ const [day,night,brc]=await Promise.all(['day.jpg','night.jpg','brc.jpg'].map(f=>rmImg('scenery/earth/'+f)));
+    const w=2048,h=1024, cv=()=>{ const c=document.createElement('canvas'); c.width=w; c.height=h; return c.getContext('2d',{willReadFrequently:true}); };
+    const gn=cv(); gn.drawImage(night,0,0,w,h); const N=gn.getImageData(0,0,w,h).data; const gb=cv(); gb.drawImage(brc,0,0,w,h); const B=gb.getImageData(0,0,w,h).data;
+    const mulC=cv(), addC=cv(), M=mulC.createImageData(w,h), A=addC.createImageData(w,h), md=M.data, ad=A.data;
+    const t=new Date(W.time&&W.time.ms||Date.now()), doy=(t-Date.UTC(t.getUTCFullYear(),0,0))/864e5, R=Math.PI/180;
+    const dec=-23.44*Math.cos(2*Math.PI/365*(doy+10))*R, sl=(-15*(t.getUTCHours()+t.getUTCMinutes()/60-12))*R, sd=Math.sin(dec), cd=Math.cos(dec);
+    const cosL=new Float32Array(w); for(let x=0;x<w;x++)cosL[x]=Math.cos(((x+.5)/w*360-180)*R-sl);
+    for(let y=0;y<h;y++){ const la=(90-(y+.5)/h*180)*R, sp=Math.sin(la)*sd, cp=Math.cos(la)*cd, yu=Math.max(0,y-1)*w, yd=Math.min(h-1,y+1)*w;
+      for(let x=0;x<w;x++){ const i=(y*w+x)*4, xl=(x+w-1)%w, xr=(x+1)%w;
+        const gx=B[(y*w+xr)*4]-B[(y*w+xl)*4], gy=B[(yd+x)*4]-B[(yu+x)*4]; let sh=0.9+(-gx-gy)*0.012; sh=sh<0.5?0.5:sh>1?1:sh;
+        const cz=sp+cp*cosL[x]; let n=(0.08-cz)/0.2; n=n<0?0:n>1?1:n; n=n*n*(3-2*n);
+        const dk=1-n*0.7; md[i]=Math.min(255,255*sh*dk*(1-n*0.25)); md[i+1]=Math.min(255,255*sh*dk*(1-n*0.12)); md[i+2]=Math.min(255,255*sh*dk); md[i+3]=255;
+        ad[i]=N[i]*n*1.3; ad[i+1]=N[i+1]*n*1.1; ad[i+2]=N[i+2]*n*0.8; ad[i+3]=255; } }
+    mulC.putImageData(M,0,0); addC.putImageData(A,0,0);
+    c0.width=D; c0.height=D/2; const g=c0.getContext('2d'); g.drawImage(day,0,0,D,D/2);
+    g.globalCompositeOperation='multiply'; g.drawImage(mulC.canvas,0,0,D,D/2);
+    g.globalCompositeOperation='lighter'; g.drawImage(addC.canvas,0,0,D,D/2); g.globalCompositeOperation='source-over';
+    g.strokeStyle='rgba(160,200,255,.12)'; g.lineWidth=D/2048; for(let lo=-180;lo<=180;lo+=15){ const x=(lo+180)/360*D; g.beginPath(); g.moveTo(x,0); g.lineTo(x,D/2); g.stroke(); } for(let la=-75;la<=75;la+=15){ const y=(90-la)/180*D/2; g.beginPath(); g.moveTo(0,y); g.lineTo(D,y); g.stroke(); }
+  }catch(e){ console.warn('map imagery failed, using the basic map',e); const im=await rmImg('scenery/atmos.jpg').catch(()=>null); c0.width=2048; c0.height=1024; if(im)c0.getContext('2d').drawImage(im,0,0); }
+  c1.width=c0.width; c1.height=c0.height; c1.getContext('2d').drawImage(c0,0,0); }
+function rmOpen(mode){ rmPaint(); RM.mode=mode; RM.back={from:opt.from,to:opt.to,kidFree:opt.kidFree}; RM.open=true; $('rmap').classList.add('open'); $('rmLegRoute').style.display=mode==='route'?'':'none';
   $('rmMsg').textContent=mode==='explore'?'PICK THE CITY YOU WANT TO EXPLORE':'PICK WHERE YOU FLY FROM AND TO';
   try{ $('rmClock').textContent='UTC '+new Date(W.time.ms).toISOString().slice(11,16); }catch(e){}
   RM.z=rmZmin()*1.6; const A=sim.APT[opt.from]; if(A)rmCenter(A.lat,A.lon); $('rmCard').classList.remove('show'); RM.sel=null; rmZoomAt(RM.z,0,0); $('rmDone').focus(); }
