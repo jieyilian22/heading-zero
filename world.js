@@ -50,31 +50,45 @@ W.init=function(canvasEl){
 };
 // Menu value for what is shown: 'real' (photoreal Google cities), 'osm' (standard 3D buildings) or 'classic'.
 W.sceneryValue=function(){ const CZ=FS.cz; return !W.cz||!CZ?'classic':CZ.kind==='osm'?'osm':'real'; };
-W.setCesium=function(on,why){ W.cz=!!on; document.body.classList.toggle('cesium',W.cz); const sel=document.getElementById('scenery'); if(sel)sel.value=W.sceneryValue(); W.setTime(W.todKey||'day'); if(!W.cz&&why&&why!=='user'&&FS.toast)FS.toast('Real-world scenery is not available right now, so you are flying over the classic scenery.',6000); if(W.cz)W.landmarkTick&&W.landmarkTick(W.aircraft.position,true); };
+W.setCesium=function(on,why){ W.cz=!!on; document.body.classList.toggle('cesium',W.cz); const sel=document.getElementById('scenery'); if(sel)sel.value=W.sceneryValue(); W.setTime(); if(!W.cz&&why&&why!=='user'&&FS.toast)FS.toast('Real-world scenery is not available right now, so you are flying over the classic scenery.',6000); if(W.cz)W.landmarkTick&&W.landmarkTick(W.aircraft.position,true); };
 W.resize=function(){ if(!renderer)return; renderer.setSize(window.innerWidth,window.innerHeight,false); };
 
 /* ---------- time of day ---------- */
-const TOD={
-  day:{el:48,az:140,top:0x3a78c4,hor:0xc8dcef,fog:0xc4d6e6,sun:1.05,sunC:0xfff6e8,hemi:0.6,amb:0.18,night:false,vis:90000},
-  dusk:{el:5,az:250,top:0x2c3c6a,hor:0xf0a874,fog:0xc8a08a,sun:0.75,sunC:0xffb27a,hemi:0.35,amb:0.12,night:false,vis:60000},
-  night:{el:35,az:200,top:0x03060e,hor:0x0c1628,fog:0x0b1424,sun:0.12,sunC:0x9fb4ff,hemi:0.10,amb:0.05,night:true,vis:50000}
-};
-W.setTime=function(k){ const t=TOD[k]||TOD.day; W.tod=t; W.todKey=k; FS.night=t.night; let sEl=t.el, sAz=t.az;
-  sky.material.uniforms.top.value.set(t.top); sky.material.uniforms.hor.value.set(t.hor); sky.material.uniforms.sunC.value.set(t.night?0x223355:t.sunC);
-  scene.fog.color.set(t.fog); scene.fog.far=t.vis; if(W.cz){ renderer.setClearColor(0x000000,0); const sp=FS.cz.setTime(k,origin.lat,origin.lon); if(sp&&!t.night){ sEl=Math.max(3,sp.el); sAz=sp.az; } } else renderer.setClearColor(t.fog,1);
-  sun.intensity=t.sun; sun.color.set(t.sunC); hemi.intensity=t.hemi; amb.intensity=t.amb;
-  const el=sEl*DEG,az=sAz*DEG; W.sunDir=new THREE.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)); sky.material.uniforms.sunDir.value.copy(W.sunDir);
-  for(const k2 in airportGroups){const g=airportGroups[k2];if(g.userData.lights)g.userData.lights.forEach(p=>{p.material.opacity=t.night?1:0.55;p.material.size=t.night?4:2.5;});}
-  scene.traverse(o=>{ if(o.isInstancedMesh&&o.userData.cityLights)o.material.emissive.set(t.night?0x2a2418:0x000000); });
-  clouds.forEach(c=>c.material.color.set(t.night?0x2a3140:(k==='dusk'?0xf0d0c0:0xffffff)));
-  fgEnv(t);
-};
+// The time is a real moment (see tod.js). It is picked at the departure city (Dawn, Day, Sunset, Night, Now or any
+// hour) and then runs on with the flight, so a sunset flight slowly gets darker. The look blends smoothly with the
+// real sun elevation where the plane is.
+W.time={spec:'day',ic:null,ms:Date.now(),last:0};
+const _c1=new THREE.Color();
+W.setTime=function(spec,ic){ const T=FS.tod, tm=W.time; if(spec!==undefined&&spec!==null)tm.spec=spec; if(ic)tm.ic=ic;
+  const p=T.place(tm.ic||T.nearest(origin.lat,origin.lon)); tm.ms=T.instant(tm.spec,p); tm.place=p; applySky(true); };
+// sim seconds passed (called while flying)
+W.timeTick=function(dt){ const tm=W.time; if(tm.spec==='now')tm.ms=Date.now(); else tm.ms+=dt*1000; const now=performance.now(); if(now-tm.last>1000)applySky(false); };
+W.clock=function(){ const tm=W.time, T=FS.tod, p=T.place(T.nearest(S.lat||origin.lat,S.lon||origin.lon))||tm.place; return {ms:tm.ms,place:p,label:T.fmt(tm.ms,p),spec:tm.spec}; };
+let skyKey='', envT=0, envHor=-1;
+function applySky(force){ if(!sky)return; const T=FS.tod, tm=W.time; tm.last=performance.now();
+  const lat=S.d?S.lat:origin.lat, lon=S.d?S.lon:origin.lon, st=T.state(tm.ms,lat,lon), lk=T.look(st); W.sky=st; W.look=lk;
+  const night=st.el<-5, key=T.bucket(st.el); W.todKey=key; FS.night=night; W.tod={vis:lk.vis,night,top:new THREE.Color().setRGB(...lk.top).getHex(),hor:new THREE.Color().setRGB(...lk.hor).getHex()};
+  const U=sky.material.uniforms; U.top.value.setRGB(...lk.top); U.hor.value.setRGB(...lk.hor); U.sunC.value.setRGB(...(night?[0.13,0.2,0.33]:lk.sunC));
+  scene.fog.color.setRGB(...lk.fog);
+  if(W.cz){ renderer.setClearColor(0x000000,0); FS.cz.setSky(tm.ms,st,lk); } else renderer.setClearColor(_c1.setRGB(...lk.fog),1);
+  sun.intensity=lk.sun; sun.color.setRGB(...lk.sunC); hemi.intensity=lk.hemi; amb.intensity=lk.amb;
+  // light on the plane: the sun, or the moon (or a high soft light) once the sun is down
+  let el=st.el, az=st.az; if(el<-4){ if(st.moon&&st.moon.el>8){ el=st.moon.el; az=st.moon.az; } else { el=35; az=200; } } else el=Math.max(2,el);
+  const e=el*DEG,a=az*DEG; W.sunDir=new THREE.Vector3(Math.sin(a)*Math.cos(e),Math.sin(e),-Math.cos(a)*Math.cos(e));
+  const s=st.el*DEG; U.sunDir.value.set(Math.sin(st.az*DEG)*Math.cos(s),Math.sin(s),-Math.cos(st.az*DEG)*Math.cos(s));
+  clouds.forEach(c=>c.material.color.setRGB(...lk.cloud.map(v=>Math.max(v,0.12))));
+  if(force||key!==skyKey){ skyKey=key;
+    for(const k2 in airportGroups){const g=airportGroups[k2];if(g.userData.lights)g.userData.lights.forEach(p=>{p.material.opacity=night?1:0.55;p.material.size=night?4:2.5;});}
+    scene.traverse(o=>{ if(o.isInstancedMesh&&o.userData.cityLights)o.material.emissive.set(night?0x2a2418:0x000000); }); }
+  // reflections on the plane: rebuilt when the sky has changed enough (it is a little slow)
+  const now=performance.now(); if(force||(now-envT>8000&&Math.abs(W.tod.hor-envHor)>0)){ envT=now; envHor=W.tod.hor; fgEnv(W.tod); }
+}
 
 /* ---------- clouds ---------- */
 let clouds=[]; let cloudGroup;
 function buildClouds(){ cloudGroup=new THREE.Group(); scene.add(cloudGroup); const tex=cloudTex(); const r=rng('cl');
   for(let i=0;i<140;i++){ const m=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:0.85,fog:true}); const s=new THREE.Sprite(m); const sz=600+r()*1500; s.scale.set(sz*1.6,sz*0.6,1); s.userData={x:(r()-0.5)*40000,z:(r()-0.5)*40000,y:0,j:r()}; cloudGroup.add(s); clouds.push(s);} }
-W.setClouds=function(k){ const n={clear:0,few:35,scattered:80,broken:140}[k]||0; clouds.forEach((c,i)=>{c.visible=i<n;}); W.cloudBase=(k==='broken'?900:1500); };
+W.setClouds=function(k){ if(FS.cz&&FS.cz.setClouds)FS.cz.setClouds(k); const n={clear:0,few:35,scattered:80,broken:140}[k]||0; clouds.forEach((c,i)=>{c.visible=i<n;}); W.cloudBase=(k==='broken'?900:1500); };
 
 
 /* ---------- terrain mesh (non-uniform grid around the aircraft) ---------- */
@@ -250,7 +264,7 @@ function buildAirport(ap){
 
   g.userData.elev=elev; airportGroups[ap.icao]=g; scene.add(g); placeAirport(g); return g;
 }
-W.loadAirports=function(list){ if(FS.cz&&FS.cz.airports)FS.cz.airports(list.map(ic=>sim.APT[ic])); for(const k in airportGroups){ if(!list.includes(k)){ scene.remove(airportGroups[k]); delete airportGroups[k]; } } W.city=[]; for(const ic of list){ const g=buildAirport(sim.APT[ic]); g.traverse(o=>{if(o.isInstancedMesh&&o.geometry.type==='BoxGeometry')W.city.push(o);}); } if(W.tod)W.setTime(Object.keys(TOD).find(k=>TOD[k]===W.tod)); };
+W.loadAirports=function(list){ if(FS.cz&&FS.cz.airports)FS.cz.airports(list.map(ic=>sim.APT[ic])); for(const k in airportGroups){ if(!list.includes(k)){ scene.remove(airportGroups[k]); delete airportGroups[k]; } } W.city=[]; for(const ic of list){ const g=buildAirport(sim.APT[ic]); g.traverse(o=>{if(o.isInstancedMesh&&o.geometry.type==='BoxGeometry')W.city.push(o);}); } if(W.tod)applySky(true); };
 
 /* ---------- exterior A320neo ---------- */
 function loft(sections,af,mat){

@@ -22,7 +22,7 @@ const DEG=Math.PI/180, Q=location.search;
 const NO_IMAGERY=/[?&]czimg=none\b/.test(Q); // automated tests: skip Bing so they don't use up the free plan's 1,000 imagery sessions a month
 const NO_G3D=/[?&]g3d=off\b/.test(Q);       // skip Google 3D cities (standard 3D buildings instead)
 let shaderOff=false, C=null, w=null, osm=null, osmLoading=false, bing=null, div=null, credits=null, t0=0, lastT=0, lastLL=null, imgReady=false, auth=0, neterr=0, loadedOnce=false;
-let g=null, gOld=null, gGen=0, gState='off', gT0=0, gWait=0, gLoads=0, gFails=0, gAuth=0, gRestart=-1e12, gShaderOff=false, gShader=null, hidden=null;
+let g=null, gOld=null, gGen=0, gState='off', gT0=0, gWait=0, gLoads=0, gFails=0, gAuth=0, gRestart=-1e12, gShader=null, hidden=null;
 const Nmap={}; let wantApts=[];
 
 // Scenery choice in the menu: 'real' = photoreal Google cities (standard buildings if Google is unavailable),
@@ -48,23 +48,38 @@ function make(){
   sc.screenSpaceCameraController.enableInputs=false; sc.camera.frustum.near=0.3;
   gl.tileLoadProgressEvent.addEventListener(n=>{ if(n===0&&imgReady&&CZ.tp)loadedOnce=true; });
   sc.renderError.addEventListener((s,e)=>{
-    if(g&&g.customShader&&!gShaderOff){ gShaderOff=true; g.customShader=undefined; console.warn('photoreal dimming failed, plain tiles',e); return; }
+    if(g&&g.customShader&&gLevel>0){ gLevel--; g.customShader=undefined; gShader=null; console.warn('photoreal grade failed, '+(gLevel?'simple tint':'plain tiles'),e); mood(); return; }
     if(osm&&!shaderOff&&(osm.customShader||osm.style)){ shaderOff=true; osm.customShader=undefined; osm.style=undefined; console.warn('building colours failed, plain buildings',e); return; }
     CZ.fail('render',e); });
-  t0=performance.now(); lastT=0; lastLL=null; CZ.delta=null; installGround();
+  loadStars(); t0=performance.now(); lastT=0; lastLL=null; CZ.delta=null; installGround();
   if(googleWanted())useGoogle(); else useOsm();
 }
-function destroy(){ try{ if(w&&!w.isDestroyed())w.destroy(); }catch(e){} w=null; osm=null; osmLoading=false; bing=null; g=null; gOld=null; gGen++; gState='off'; CZ.kind=null; CZ.tp=null; imgReady=NO_IMAGERY; auth=0; neterr=0; loadedOnce=false; }
+// Star map (Tycho-2 catalogue, shipped with Cesium). Its stars are very faint once the map is scaled to the screen,
+// so the six faces are brightened first: the faint glow is cut and real stars are lifted, about what you see from
+// a city at night.
+let stars=null;
+function loadStars(){ const sc=w.scene, F={positiveX:'px',negativeX:'mx',positiveY:'py',negativeY:'my',positiveZ:'pz',negativeZ:'mz'}, src={}; let n=0;
+  const lift=im=>{ try{ const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; const x=c.getContext('2d'); x.drawImage(im,0,0);
+      const d=x.getImageData(0,0,c.width,c.height), p=d.data; for(let i=0;i<p.length;i+=4){ for(let k=0;k<3;k++){ const v=p[i+k]-12; p[i+k]=v<=0?0:Math.min(255,v*2.6); } }
+      x.putImageData(d,0,0); return c; }catch(e){ return im; } };
+  const done=()=>{ if(++n<6||!w)return; try{ for(const k in src)src[k]=lift(src[k]); const old=sc.skyBox; stars=sc.skyBox=new C.SkyBox({sources:src}); if(old&&old!==stars&&old.destroy)old.destroy(); }catch(e){ console.warn('star map failed',e); } };
+  for(const k in F){ const im=new Image(); im.onload=done; im.onerror=()=>console.warn('star map face failed',k); im.src=C.buildModuleUrl('Assets/Textures/SkyBox/tycho2t3_80_'+F[k]+'.jpg'); src[k]=im; } }
+function destroy(){ try{ if(w&&!w.isDestroyed())w.destroy(); }catch(e){} w=null; cloudCol=null; cloudAt=null; gShader=null; styleKey=''; osm=null; osmLoading=false; bing=null; g=null; gOld=null; gGen++; gState='off'; CZ.kind=null; CZ.tp=null; imgReady=NO_IMAGERY; auth=0; neterr=0; loadedOnce=false; }
 
 /* ---------- which scenery is shown ---------- */
 // The globe stays on with a material that draws nothing while Google's mesh is shown: Google's tiles already
 // contain the ground, and Cesium World Terrain keeps loading under them for the flight model's heights.
-function hiddenGlobe(){ return hidden||(hidden=new C.Material({fabric:{type:'HzHiddenGlobe',source:'czm_material czm_getMaterial(czm_materialInput materialInput){ czm_material m=czm_getDefaultMaterial(materialInput); discard; return m; }'}})); }
+// Far away, past where Google's coarse distant tiles end, the globe is drawn as plain haze, so the horizon meets the
+// sky without a dark band. Nearer than that it draws nothing.
+function hiddenGlobe(){ return hidden||(hidden=new C.Material({fabric:{type:'HzHiddenGlobe',
+  uniforms:{haze:new C.Color(0.77,0.83,0.9,1),hazeSun:new C.Color(0.9,0.93,0.96,1),nearD:20000.0},
+  source:`czm_material czm_getMaterial(czm_materialInput mi){ czm_material m=czm_getDefaultMaterial(mi); float d=length(mi.positionToEyeEC); if(d<nearD)discard;
+    float s=pow(max(dot(normalize(-mi.positionToEyeEC),czm_sunDirectionEC),0.0),8.0); m.diffuse=mix(haze.rgb,hazeSun.rgb,s); m.specular=0.0; m.alpha=1.0; return m; }`}})); }
 function show(){ if(!w)return; const google=CZ.kind==='google';
   if(gOld&&(gLoads>=6||!google||gState==='failed')){ try{ w.scene.primitives.remove(gOld); }catch(x){} gOld=null; } // new session's tiles are in
   if(g)g.show=google; if(gOld)gOld.show=google; if(osm)osm.show=!google; if(bing)bing.show=!google;
   // keep the plain globe visible until Google's first tiles arrive, so the ground is never an empty hole
-  w.scene.globe.material=google&&(gLoads>=6||gOld)?hiddenGlobe():undefined; }
+  const hid=google&&(gLoads>=6||gOld); w.scene.globe.material=hid?hiddenGlobe():undefined; w.scene.globe.showGroundAtmosphere=!hid; w.scene.globe.lambertDiffuseMultiplier=hid?30:0.9; }
 function useGoogle(){ if(!w)return; if(gState==='failed'){ useOsm(); return; }
   CZ.kind='google';
   if(gState==='off'){ gState='loading'; gT0=performance.now(); gWait=0; gLoads=0; gFails=0; gAuth=0; const gen=++gGen;
@@ -229,36 +244,90 @@ function googleTarget(S,now){ const na=nearestApt(S.lat,S.lon); if(!na||na.km>9)
   const b=GA[ap.icao]; if(b&&s.flat>0.2)return b.off;
   return null; }
 
-/* ---------- sun and time of day ---------- */
-// Low-precision solar position (good to about 1 degree). Returns elevation and azimuth in degrees.
-function sunPos(ms,lat,lon){ const d=(ms-Date.UTC(2000,0,1,12))/864e5, gg=(357.529+0.98560028*d)*DEG, q=280.459+0.98564736*d;
-  const L=(q+1.915*Math.sin(gg)+0.020*Math.sin(2*gg))*DEG, e=(23.439-3.6e-7*d)*DEG;
-  const ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)), dec=Math.asin(Math.sin(e)*Math.sin(L));
-  const gmst=((18.697374558+24.06570982441908*d)%24+24)%24, ha=(gmst*15+lon)*DEG-ra, la=lat*DEG;
-  const el=Math.asin(Math.sin(la)*Math.sin(dec)+Math.cos(la)*Math.cos(dec)*Math.cos(ha));
-  const az=Math.atan2(-Math.sin(ha),Math.tan(dec)*Math.cos(la)-Math.sin(la)*Math.cos(ha));
-  return {el:el/DEG,az:((az/DEG)%360+360)%360}; }
-CZ.sunPos=sunPos;
-// Today's date at the chosen local solar time. Dusk = when the sun is about 4 degrees above the western horizon.
-CZ.setTime=function(k,lat,lon){ const now=new Date(), day=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()), at=h=>day+(h-lon/15)*3600e3;
-  let ms=at(k==='night'?23.5:12.5);
-  if(k==='dusk'){ ms=at(18.5); for(let h=12;h<24;h+=1/12){ if(sunPos(at(h),lat,lon).el<4){ ms=at(h); break; } } }
-  CZ.tod=k; if(w){ w.clock.currentTime=C.JulianDate.fromDate(new Date(ms)); w.clock.shouldAnimate=false; mood(); }
-  return sunPos(ms,lat,lon); };
-// Cesium keeps the ground fully lit when the camera is near it, so dusk and night are set by dimming the imagery,
-// darkening the 3D buildings and giving the night sky a deep blue instead of black space. Google's photos carry
-// their own daylight, so they are tinted warm at dusk and dimmed to moonlight at night.
-const GTINT={dusk:[0.9,0.76,0.66],night:[0.16,0.19,0.29]};
-function mood(){ if(!w)return; const k=CZ.tod||'day', sc=w.scene;
-  const m={day:[1,1,1],dusk:[0.8,0.9,1.08],night:[0.22,0.35,1.3]}[k]||[1,1,1];
-  if(bing){ bing.brightness=m[0]; bing.saturation=m[1]; bing.gamma=m[2]; }
-  sc.skyBox.show=k!=='night'; sc.backgroundColor=k==='night'?C.Color.fromCssColorString('#0a1322'):C.Color.BLACK.clone();
-  if(osm&&!shaderOff){ osm.style=buildingStyle(k); if(osm.customShader)osm.customShader.setUniform('u_night',k==='night'?1:k==='dusk'?0.35:0); }
-  if(g&&!gShaderOff){ const t=GTINT[k]; if(!t)g.customShader=undefined;
-    else { try{ gShader=gShader||googleShader(); gShader.setUniform('u_tint',new C.Cartesian3(t[0],t[1],t[2])); g.customShader=gShader; }catch(e){ gShaderOff=true; g.customShader=undefined; } } } }
-function googleShader(){ return new C.CustomShader({ lightingModel:C.LightingModel.UNLIT,
+/* ---------- sun, sky and time of day ---------- */
+CZ.sunPos=(ms,lat,lon)=>FS.tod.sun(ms,lat,lon);
+// The sky is Cesium's own: the atmosphere colour is worked out from the real sun angle, the stars are a real star
+// catalogue turned for the date, time and place, and the Moon is drawn where it really is, in its real phase.
+// Cesium keeps the ground fully lit near the camera, so the city is graded by us: Google's photos carry their own
+// daylight, so a shader tints them for the time of day, adds haze towards the horizon (warm towards a low sun) and,
+// after dark, streetlight glow and lit windows guessed from the photo's own colours.
+let look=null, sky=null;
+CZ.setSky=function(ms,st,lk){ look=lk; sky=st; if(!w)return; w.clock.currentTime=C.JulianDate.fromDate(new Date(ms)); w.clock.shouldAnimate=false; mood(); };
+const c3=a=>new C.Cartesian3(a[0],a[1],a[2]);
+let styleKey='';
+function mood(){ if(!w||!look)return; const sc=w.scene, lk=look, key=FS.tod.bucket(sky.el);
+  if(bing){ bing.brightness=lk.bing[0]; bing.saturation=lk.bing[1]; bing.gamma=lk.bing[2]; }
+  // Cesium's atmosphere is nearly opaque once it is dark and lets stars through in daylight, so the stars come out
+  // as the sun sinks past 6 degrees below the horizon and the atmosphere steps aside once it is black anyway.
+  const el=sky.el; sc.skyBox.show=el<-6; sc.skyAtmosphere.show=el>-10;
+  sc.backgroundColor=C.Color.fromCssColorString(el<-10?'#04070f':'#000000'); if(sc.sun)sc.sun.show=true; if(sc.moon)sc.moon.show=true; sc.sunBloom=false;
+  if(osm&&!shaderOff){ if(styleKey!==key||!osm.style){ styleKey=key; osm.style=buildingStyle(key==='dusk'?'dusk':key); } if(osm.customShader)osm.customShader.setUniform('u_night',lk.lights); }
+  if(g&&gLevel>0){ try{ if(!gShader||gShader._lvl!==gLevel){ gShader=gLevel===2?googleShader():googleTint(); gShader._lvl=gLevel; }
+      const s=gShader, t=lk.tint; s.setUniform('u_tint',new C.Cartesian3(t[0],t[1],t[2]));
+      if(gLevel===2){ s.setUniform('u_lights',lk.lights); s.setUniform('u_haze',c3(lk.haze)); s.setUniform('u_hazeSun',c3(lk.hazeSun)); s.setUniform('u_hazeK',lk.hazeK); }
+      if(g.customShader!==s)g.customShader=s; }catch(e){ console.warn('photoreal grade failed',e); gLevel--; if(gLevel===0)g.customShader=undefined; else mood(); } }
+  if(hidden){ hidden.uniforms.haze=new C.Color(lk.haze[0],lk.haze[1],lk.haze[2],1); hidden.uniforms.hazeSun=new C.Color(lk.hazeSun[0],lk.hazeSun[1],lk.hazeSun[2],1); }
+  cloudMood(); }
+// 2 = full grade (haze, city lights), 1 = colour tint only, 0 = plain photos
+let gLevel=2;
+function googleTint(){ return new C.CustomShader({ lightingModel:C.LightingModel.UNLIT,
   uniforms:{ u_tint:{type:C.UniformType.VEC3,value:new C.Cartesian3(1,1,1)} },
   fragmentShaderText:`void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material){ material.diffuse*=u_tint; }`}); }
+function googleShader(){ return new C.CustomShader({ lightingModel:C.LightingModel.UNLIT,
+  uniforms:{ u_tint:{type:C.UniformType.VEC3,value:new C.Cartesian3(1,1,1)}, u_lights:{type:C.UniformType.FLOAT,value:0},
+    u_haze:{type:C.UniformType.VEC3,value:new C.Cartesian3(0.6,0.7,0.8)}, u_hazeSun:{type:C.UniformType.VEC3,value:new C.Cartesian3(0.8,0.8,0.8)}, u_hazeK:{type:C.UniformType.FLOAT,value:1/60000}, u_far:{type:C.UniformType.FLOAT,value:40000},
+    u_ec2enu:{type:C.UniformType.MAT3,value:new C.Matrix3()}, u_cam:{type:C.UniformType.VEC3,value:new C.Cartesian3()} },
+  fragmentShaderText:`
+float hz_h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material){
+  vec3 c=material.diffuse, pe=fsInput.attributes.positionEC, col=c*u_tint;
+  if(u_lights>0.01){
+    vec3 p=u_ec2enu*pe+u_cam;
+    vec3 n=normalize(u_ec2enu*normalize(cross(dFdx(pe),dFdy(pe)))); float up=abs(n.z);
+    float lum=dot(c,vec3(0.299,0.587,0.114)), sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+    // streets and car parks: grey, fairly bright, flat. Pools of light from lamps about 25 m apart.
+    float paved=smoothstep(0.14,0.05,sat)*smoothstep(0.12,0.26,lum)*smoothstep(0.9,0.6,lum)*smoothstep(0.7,0.9,up);
+    vec2 q=p.xy/25.0, cell=floor(q), o=vec2(hz_h(cell),hz_h(cell+7.3))*0.6+0.2;
+    float pool=smoothstep(0.42,0.0,length(fract(q)-o));
+    vec3 lamp=mix(vec3(1.0,0.6,0.26),vec3(0.95,0.9,0.82),step(0.65,hz_h(cell+3.1)));
+    float pf=clamp(1.0-length(fwidth(q))*8.0,0.0,1.0); float on=step(0.35,hz_h(cell+11.7)); vec3 glow=lamp*paved*mix(0.22,0.1+on*pool*pool*pool*1.6,pf);
+    // windows on walls, some lit
+    float wall=smoothstep(0.5,0.25,up);
+    vec2 tg=normalize(vec2(-n.y,n.x)+vec2(1e-4,0.0)); vec2 gw=vec2(dot(p.xy,tg)/3.4,p.z/3.3), f=fract(gw);
+    float win=step(0.22,f.x)*step(f.x,0.78)*step(0.28,f.y)*step(f.y,0.82);
+    float lit=step(0.6,hz_h(floor(gw)+floor(p.xy/37.0)*1.7));
+    float fade=clamp(1.5-length(fwidth(gw))*2.0,0.0,1.0);
+    vec3 winC=vec3(1.0,0.8,0.52)*wall*(win*lit*fade*(0.5+lum)+(1.0-fade)*0.03);
+    col+=u_lights*(glow*0.9+winC*0.8);
+  }
+  // haze: thicker with distance, and complete where the coarse distant tiles end (the globe carries on from there)
+  float d=length(pe), hz=max((1.0-exp(-d*u_hazeK))*0.92,smoothstep(0.5*u_far,u_far,d));
+  float s=pow(max(dot(normalize(pe),czm_sunDirectionEC),0.0),8.0);
+  material.diffuse=mix(col,mix(u_haze,u_hazeSun,s),hz);
+}`}); }
+
+/* ---------- clouds: a few fair-weather cumulus around the plane, lit for the time of day ---------- */
+let cloudCol=null, cloudN=0, cloudWant=18, cloudAt=null;
+const CLR=22000;
+CZ.setClouds=function(k){ cloudWant={clear:0,few:18,scattered:34,broken:50}[k]; if(cloudWant===undefined)cloudWant=18; if(cloudCol)cloudN=-1; };
+function cloudSeed(i){ const r=n=>{ const x=Math.sin((i+1)*12.9898+n*78.233)*43758.5453; return x-Math.floor(x); }; return r; }
+function cloudsTick(S){ if(!w||!C.CloudCollection)return; const sc=w.scene;
+  if(!cloudCol){ try{ cloudCol=sc.primitives.add(new C.CloudCollection({noiseDetail:16,noiseOffset:C.Cartesian3.ZERO})); }catch(e){ cloudCol=false; return; } cloudN=-1; }
+  if(cloudCol===false)return;
+  if(cloudN!==cloudWant){ cloudCol.removeAll(); cloudN=cloudWant; cloudAt=null;
+    for(let i=0;i<cloudN;i++){ const r=cloudSeed(i), wdt=1800+r(1)*2600, hgt=wdt*(0.2+r(2)*0.08);
+      const c=cloudCol.add({position:C.Cartesian3.fromDegrees(0,0,0),scale:new C.Cartesian2(wdt,hgt),maximumSize:new C.Cartesian3(45+r(3)*25,14+r(4)*6,13+r(5)*6),slice:0.32+r(6)*0.12,brightness:1});
+      c._u={x:(r(7)-0.5)*2*CLR,y:(r(8)-0.5)*2*CLR,z:r(9)*700}; } cloudMood(); }
+  // wrap the field around the plane, like a treadmill
+  const jump=!cloudAt||Math.abs(S.lat-cloudAt.lat)+Math.abs(S.lon-cloudAt.lon)>0.2, base=jump?(S.d?S.d.gElev:0)+(CZ.delta||0)+1400:cloudAt.b;
+  const kx=111320*Math.cos(S.lat*DEG), ky=110950;
+  if(jump||Math.abs(S.lat-cloudAt.lat)*ky>2000||Math.abs(S.lon-cloudAt.lon)*kx>2000){ cloudAt={lat:S.lat,lon:S.lon,b:base};
+    const ex=S.lon*kx, ny=S.lat*ky;
+    for(let i=0;i<cloudCol.length;i++){ const c=cloudCol.get(i), u=c._u; if(!u)continue;
+      let x=((u.x-ex)%(2*CLR)+3*CLR)%(2*CLR)-CLR, y=((u.y-ny)%(2*CLR)+3*CLR)%(2*CLR)-CLR;
+      c.position=C.Cartesian3.fromDegrees(S.lon+x/kx,S.lat+y/ky,base+u.z); } } }
+function cloudMood(){ if(!cloudCol||!look)return; const c=look.cloud, col=new C.Color(c[0],c[1],c[2],1);
+  for(let i=0;i<cloudCol.length;i++){ const k=cloudCol.get(i); k.color=col; k.brightness=look.cloudB; } }
 
 /* ---------- buildings: colours from OpenStreetMap tags, windows from a shader ---------- */
 // Facade tones. Tagged colour or material wins; otherwise the building type and height pick a palette,
@@ -310,11 +379,11 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material){
 }`}); }
 // Frame for the shader: an east-north-up frame at a point near the plane, moved when the plane gets 4 km away.
 let _enuO=null, _enuInv=null, _e3=null, _iv3=null, _r3=null;
-function shaderFrame(cam){ if(!osm||!osm.show||!osm.customShader)return; const cs=osm.customShader;
+function shaderFrame(cam){ const list=[]; if(osm&&osm.show&&osm.customShader)list.push(osm.customShader); if(g&&g.show&&gShader&&g.customShader===gShader&&gLevel===2)list.push(gShader); if(!list.length)return;
   if(!_enuO||C.Cartesian3.distance(_enuO,cam.positionWC)>4000){ _enuO=C.Cartesian3.clone(cam.positionWC,_enuO); _enuInv=C.Matrix4.inverseTransformation(C.Transforms.eastNorthUpToFixedFrame(_enuO),new C.Matrix4()); }
   _e3=C.Matrix4.getMatrix3(_enuInv,_e3||new C.Matrix3()); _iv3=C.Matrix4.getMatrix3(cam.inverseViewMatrix,_iv3||new C.Matrix3());
-  _r3=C.Matrix3.multiply(_e3,_iv3,_r3||new C.Matrix3()); cs.setUniform('u_ec2enu',_r3);
-  cs.setUniform('u_cam',C.Matrix4.multiplyByPoint(_enuInv,cam.positionWC,new C.Cartesian3())); }
+  _r3=C.Matrix3.multiply(_e3,_iv3,_r3||new C.Matrix3()); const cp=C.Matrix4.multiplyByPoint(_enuInv,cam.positionWC,new C.Cartesian3());
+  for(const cs of list){ cs.setUniform('u_ec2enu',_r3); cs.setUniform('u_cam',cp); } }
 
 /* ---------- per frame ---------- */
 let _m=null,_p=null,_v=null,_d=null,_u=null,_cc=null; const _o=new THREE.Vector3(), _f=new THREE.Vector3(), _up=new THREE.Vector3();
@@ -343,9 +412,12 @@ CZ.render=function(camera,ac,S){ if(!CZ.on||!w||!S||!S.d)return;
   const cc=_cc=C.Cartographic.fromCartesian(_v,undefined,_cc||new C.Cartographic()), gc=globeH(cc.latitude/DEG,cc.longitude/DEG);
   if(gc!==undefined&&cc.height<gc+0.6){ cc.height=gc+0.6; _v=C.Cartographic.toCartesian(cc,undefined,_v); }
   cam.setView({destination:_v,orientation:{direction:_d,up:_u}});
-  const fr=cam.frustum, asp=camera.aspect, vf=camera.fov*DEG; fr.aspectRatio=asp; fr.fov=asp>=1?2*Math.atan(Math.tan(vf/2)*asp):vf; fr.near=Math.max(0.3,camera.near); fr.far=5e6;
-  shaderFrame(cam); w.resize(); w.render(); };
-CZ.w=()=>w; CZ.probe=globeH; CZ.gProbe=gHeight; CZ.google=()=>g;
+  const fr=cam.frustum, asp=camera.aspect, vf=camera.fov*DEG; fr.aspectRatio=asp; fr.fov=asp>=1?2*Math.atan(Math.tan(vf/2)*asp):vf; fr.near=Math.max(0.3,camera.near); fr.far=5e8; // Cesium default: the star box and the Moon sit far out
+  // how far Google's tiles are drawn before haze takes over: about half the distance to the horizon
+  const hc=Math.max(20,cc.height-(CZ.delta||0)-(S.d.gElev||0)), far=Math.min(150000,Math.max(15000,0.5*Math.sqrt(2*6371000*hc)));
+  if(gShader&&gLevel===2)gShader.setUniform('u_far',far); if(hidden)hidden.uniforms.nearD=far*0.92;
+  shaderFrame(cam); cloudsTick(S); w.resize(); w.render(); };
+CZ.w=()=>w; CZ.stars=()=>({stars:!!stars,cube:!!(stars&&stars._panorama&&stars._panorama._cubeMap),same:!!(w&&w.scene.skyBox===stars)}); CZ.probe=globeH; CZ.gProbe=gHeight; CZ.google=()=>g;
 CZ.ageGoogle=ms=>{ gT0-=ms; }; // tests: pretend the Google session is older
 
 /* ---------- mini-map tiles from Google Maps ---------- */

@@ -83,6 +83,14 @@ body.simple:not(.showadv) .row{grid-template-columns:1fr}
 #tut .tx{font-size:16px;line-height:1.45;margin:6px 0 10px}
 #tut .bar{height:4px;background:rgba(255,255,255,.12);border-radius:2px;margin-bottom:10px}#tut .bar i{display:block;height:100%;background:var(--c);border-radius:2px}
 #tut .bt{display:flex;gap:8px;justify-content:flex-end}#tut button{background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;color:inherit}#tut button.pri{border-color:var(--c);color:var(--c)}
+.todp{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.todp button{padding:8px 2px;border-radius:10px;border:2px solid var(--line);background:transparent;color:#fff;cursor:pointer;line-height:1.15;min-width:0}
+.todp button i{display:block;font-style:normal;font-size:18px}.todp button b{display:block;font-size:14.5px}.todp button small{display:block;font-size:11.5px;color:var(--dim);margin-top:2px;white-space:nowrap}
+.todp button[aria-pressed=true]{border-color:var(--c);background:rgba(0,180,255,.15)}
+.todx{margin-top:7px;font-size:13px}.todx a{color:var(--c)}.todSl{display:flex;gap:10px;align-items:center;margin-top:6px}.todSl[hidden]{display:none}.todSl input{flex:1;min-width:0}.todSl span{white-space:nowrap;font-size:13px}
+.todBox.kid .todp button b{font-size:16px}.todBox.kid .todp button i{font-size:22px}.todBox.kid{margin-bottom:6px}
+#todFly{position:absolute;top:56px;right:10px;width:min(440px,94vw);background:rgba(10,13,16,.96);border:1px solid var(--line);border-radius:10px;padding:10px;display:none;pointer-events:auto;z-index:20}#todFly.open{display:block}
+#todFly .tt{font-size:12px;color:var(--dim);margin-bottom:6px}
 #kidsUI{display:none}body.kids #kidsUI{display:block}body.kids .normalUI{display:none!important}
 .kbig{display:block;width:100%;font-size:20px;font-weight:600;padding:14px;border-radius:14px;border:2px solid var(--c);background:rgba(0,180,255,.12);color:#fff;cursor:pointer;margin:10px 0}
 .kgo{background:#1fae4b;border-color:#5ff08a;font-size:24px}
@@ -180,7 +188,8 @@ body:not(.cockpitview) #bSimple{display:none!important}
       <h2>Which city do you want to explore?</h2>
       <div id="kidTrip"></div>
       <button class="kbig" id="kidMapBtn">Choose on the map</button>
-      <div class="kseg" id="kidWhen"><button data-v="day" aria-pressed="true">Day</button><button data-v="dusk" aria-pressed="false">Sunset</button><button data-v="night" aria-pressed="false">Night</button></div>
+      <h2>When do you want to fly?</h2>
+      <div class="todBox kid" id="todKid"></div>
       <button class="kbig kgo" id="kidFly">Let's fly!</button>
     </div>
     <div class="normalUI">
@@ -189,11 +198,12 @@ body:not(.cockpitview) #bSimple{display:none!important}
     <h2>Route</h2>
     <div class="row"><div><label for="from">From</label><select id="from"></select></div><div class="adv"><label for="depRwy">Runway</label><select id="depRwy"></select></div></div>
     <div class="row"><div><label for="to">To</label><select id="to"></select></div><div class="adv"><label for="arrRwy">Runway</label><select id="arrRwy"></select></div></div>
+    <h2>Time of day</h2>
+    <div class="todBox" id="todMenu"></div>
     <h2>Start and conditions</h2>
     <p class="note" id="advNote">Runways are picked for you, facing into the wind. <a href="#" id="advToggle">Show advanced options</a></p>
     <div class="row2">
       <div class="adv"><label for="start">Start</label><select id="start"><option value="cold">Cold and dark</option><option value="runway" selected>Runway, ready</option><option value="tod">Top of descent</option><option value="final">12 nm final</option></select></div>
-      <div><label for="tod">Time</label><select id="tod"><option value="day">Day</option><option value="dusk">Dusk</option><option value="night">Night</option></select></div>
       <div class="adv"><label for="wx">Weather</label><select id="wx"><option value="calm">Calm, few clouds</option><option value="light">Light wind</option><option value="moderate">15 kt crosswind</option><option value="strong">Gusty 25 kt</option></select></div>
     </div>
     <div class="memo" id="summary" aria-live="polite"></div>
@@ -211,7 +221,7 @@ body:not(.cockpitview) #bSimple{display:none!important}
   <div id="kidPad"><div id="kidSay"></div><button id="kGo">GO</button><button class="karrow" id="kUp">▲</button><button class="karrow" id="kDown">▼</button><button class="karrow" id="kLeft">◀</button><button class="karrow" id="kRight">▶</button><button id="kLand">LAND</button><button id="kFast">FASTER</button><button id="kSlow">SLOWER</button><button id="kTime">⏩ Fast forward</button><div id="kSpd"></div><button id="kWheels">WHEELS</button><button id="kFlaps">FLAPS</button><button id="kCam">CAMERA</button></div><div id="lmFact"></div>
   <div id="flyPad"><div class="fpg"><span id="pwrGauge">Power IDLE</span><button id="fpPwrUp">POWER ▲</button><button id="fpPwrDn">POWER ▼</button></div><div class="fpg"><span id="gearGauge">Wheels down</span><button id="fpGear">GEAR</button></div><div class="fpg"><span id="flapGauge">Flaps 1</span><button id="fpFlapDn">FLAPS +</button><button id="fpFlapUp">FLAPS −</button></div><div class="fpg"><button id="fpAP">AUTOPILOT</button><button id="fpBrk">BRAKES</button></div><div class="fpstick"><button id="fpUp" title="Nose up">▲</button><button id="fpLeft" title="Bank left">◀</button><button id="fpRight" title="Bank right">▶</button><button id="fpDown" title="Nose down">▼</button></div></div><div id="spotRing"></div>
   <div id="status"></div><div id="navGuide"><div id="navArr">➤</div><div id="navTxt"></div></div><canvas id="miniMap" width="240" height="240"></canvas>
-  <div id="topbar"><span id="rateBox" title="Drag or scroll to change sim speed"><span class="rl">Speed</span><input id="rateSl" type="range" min="0" max="6" step="0.05" value="0" aria-label="Sim speed"><span id="rateVal">×1</span></span><button id="bSkip" style="display:none">Skip to descent ⏭</button><button id="bSimple" style="display:none">Show all switches</button><button id="bFF" style="display:none">⏩ Skip</button><button id="bReset" title="Start this flight again">↺ Reset</button><button id="bView">View: Cockpit</button><button id="bFlow">Checklist</button><button id="bHelp">Controls</button><button id="bPause">Pause</button><button id="bMenu">Menu</button></div>
+  <div id="todFly"><div class="tt">Time of day here</div><div class="todBox" id="todFlyBox"></div></div><div id="topbar"><span id="rateBox" title="Drag or scroll to change sim speed"><span class="rl">Speed</span><input id="rateSl" type="range" min="0" max="6" step="0.05" value="0" aria-label="Sim speed"><span id="rateVal">×1</span></span><button id="bSkip" style="display:none">Skip to descent ⏭</button><button id="bSimple" style="display:none">Show all switches</button><button id="bFF" style="display:none">⏩ Skip</button><button id="bTime" title="Change the time of day">🕑 Time</button><button id="bReset" title="Start this flight again">↺ Reset</button><button id="bView">View: Cockpit</button><button id="bFlow">Checklist</button><button id="bHelp">Controls</button><button id="bPause">Pause</button><button id="bMenu">Menu</button></div>
   <div id="toast"></div>
   <div id="warnbar"></div>
   <div id="helper"></div>
@@ -247,7 +257,7 @@ body:not(.cockpitview) #bSimple{display:none!important}
 <link rel="stylesheet" href="cesium/Widgets/widgets.css">
 <script>window.CESIUM_BASE_URL="cesium/";</script>
 <script src="cesium/Cesium.js"></script>
-<script src="airports.js"></script>
+<script src="airports.js"></script><script src="tod.js"></script>
 <script src="terrain.js"></script>
 <script src="sim.js"></script>
 <script src="displays.js"></script>

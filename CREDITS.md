@@ -18,3 +18,6 @@ Heading Zero is open source under the GNU General Public License, version 2 or l
 - Classic scenery (used when the real-world scenery is off or unavailable):
   Natural Earth (public domain); AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1 and others); NASA Blue Marble.
 - Airports and runways: OurAirports (public domain).
+- Airport time zones: OpenFlights airport data (https://openflights.org/data, ODbL), checked by hand.
+- Night sky: Tycho-2 star map shipped with CesiumJS, brightened for the screen. Sun and Moon positions from
+  standard low-precision formulas (Astronomical Almanac).

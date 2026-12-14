@@ -39,7 +39,7 @@ function buildMenu(){
   const aps=[...AIRPORTS].sort((a,b)=>(a.city||a.name).localeCompare(b.city||b.name));
   const o=aps.map(a=>`<option value="${a.icao}">${esc((a.city||'')+' · '+a.iata+' / '+a.icao)}</option>`).join('');
   $('from').innerHTML=o; $('to').innerHTML=o; $('from').value=opt.from; $('to').value=opt.to;
-  simpleUI(); $('start').value=opt.start; $('tod').value=opt.tod; $('wx').value=opt.wx;
+  simpleUI(); $('start').value=opt.start; $('wx').value=opt.wx; todAll();
   document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===opt.mode));
   fillRwys();
   if(EXPERT_ON){const eb=$('expertBtn'); if(eb){eb.disabled=false; eb.querySelector('.soon').textContent='Preview';}}
@@ -48,7 +48,7 @@ function buildMenu(){
   $('from').onchange=()=>{opt.from=$('from').value;opt.depRwy=null;fillRwys();preview();};
   $('to').onchange=()=>{opt.to=$('to').value;opt.arrRwy=null;fillRwys();preview();};
   $('depRwy').onchange=()=>{opt.depRwy=$('depRwy').value;preview();}; $('arrRwy').onchange=()=>{opt.arrRwy=$('arrRwy').value;preview();};
-  $('start').onchange=()=>{opt.start=$('start').value;preview();}; $('tod').onchange=()=>{opt.tod=$('tod').value;W.setTime(opt.tod);summary();}; $('wx').onchange=()=>{opt.wx=$('wx').value;fillRwys(true);preview();};
+  $('start').onchange=()=>{opt.start=$('start').value;preview();}; $('wx').onchange=()=>{opt.wx=$('wx').value;fillRwys(true);preview();};
   $('fly').onclick=startFlight;
   const sc=$('scenery'), CZ=FS.cz; if(sc){ const ok=CZ&&CZ.supported(); sc.querySelectorAll('option[value=real],option[value=osm]').forEach(o=>o.disabled=!ok); sc.value=ok?W.sceneryValue():'classic';
     sc.onchange=()=>{ const want=sc.value, got=CZ.setScenery(want); sc.value=got==='google'?'real':got;
@@ -87,7 +87,7 @@ function summary(){
 function preview(){
   const w=windFor(); sim.setup({mode:opt.mode,mini:opt.mode==='kids',scenic:opt.mode!=='study',from:opt.from,to:opt.to,depRwy:opt.depRwy,arrRwy:opt.arrRwy,start:'runway',windDir:w.dir,windSpd:w.spd,gust:w.gust});
   for(const k of Object.keys(S))if(k[0]==='_')delete S[k]; S.kidCam=null; S.rateReq=1; S.timeAccel=1;
-  sim.step(0.001); W.setOrigin(S.lat,S.lon); W.loadAirports([...new Set([opt.from,opt.to])]); loadTerrain(); W.setTime(opt.tod); W.setClouds(opt.wx==='strong'?'broken':opt.wx==='moderate'?'scattered':'few');
+  sim.step(0.001); W.setOrigin(S.lat,S.lon); W.loadAirports([...new Set([opt.from,opt.to])]); loadTerrain(); W.setTime(opt.tod,opt.from); todAll(); W.setClouds(opt.wx==='strong'?'broken':opt.wx==='moderate'?'scattered':'few');
   summary(); try{localStorage.setItem('fd-opt',JSON.stringify(opt));}catch(e){}
 }
 
@@ -103,7 +103,7 @@ function startFlightNow(ov){ if(typeof ov==='string'){ const keep=opt.start; opt
   try{document.activeElement&&document.activeElement.blur();}catch(e){} canvasEl.focus&&canvasEl.focus();
   FS.audio.init(); const w=windFor(); lastStart=opt.mode==='kids'?'explore':opt.start; lastFrom=opt.from; lastTo=opt.to;
   sim.setup({mode:opt.mode,mini:opt.mode==='kids',scenic:opt.mode!=='study',from:opt.from,to:opt.to,depRwy:opt.depRwy,arrRwy:opt.arrRwy,start:opt.start,windDir:w.dir,windSpd:w.spd,gust:w.gust});
-  sim.step(0.001); W.setOrigin(S.lat,S.lon); W.loadAirports([...new Set([opt.from,opt.to])]); loadTerrain(); W.setTime(opt.tod);
+  sim.step(0.001); W.setOrigin(S.lat,S.lon); W.loadAirports([...new Set([opt.from,opt.to])]); loadTerrain(); W.setTime(opt.tod,opt.from); $('todFly').classList.remove('open');
   addHoops();
   state='flight'; document.body.classList.add('inflight'); $('menu').style.display='none'; $('hud').style.display='block'; setView(opt.start==='tod'?'chase':'cockpit');
   head={yaw:0,pitch:-7,fov:64}; S.events=[]; lastStepT=performance.now();
@@ -414,6 +414,7 @@ function frame(now){
     if(opt.mode==='kids')exploreGuard(dtR);
     events();
   }
+  if(state==='flight')W.timeTick(dtR*(S.timeAccel||1)); todClock(now);
   if(state!=='menu'||true){ W.update(camera,dtR,state==='menu'?'chase':view); if(state!=='menu')landmarkLabels(); }
   updateCamera(dtR);
   if(state!=='menu'&&view==='cockpit')FS.cockpit.update(now);
@@ -506,7 +507,7 @@ const CITY_FIX={WMKK:'Kuala Lumpur',VMMC:'Macau',RCTP:'Taipei',RKPC:'Jeju',LTFJ:
 for(const a of AIRPORTS)if(CITY_FIX[a.icao])a.city=CITY_FIX[a.icao];
 FS.AIRPORTS=AIRPORTS; FS.cityName=ic=>cityName(ic);
 function cityName(ic){ const a=AIRPORTS.find(x=>x.icao===ic); if(!a)return ic; return (a.city||a.name).replace(/\s*\(.*\)/,'').split(',')[0]; }
-function kidTripUI(){ const t=$('kidTrip'); if(!t)return; opt.kidFree=true; opt.to=opt.from; t.innerHTML=`${esc(cityName(opt.from))}<small>Start in the air over ${esc(cityName(opt.from))}. The yellow arrow points to the next sight. Press LAND to land at the closest airport.</small>`; document.querySelectorAll('#kidWhen button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===opt.tod)); }
+function kidTripUI(){ const t=$('kidTrip'); if(!t)return; opt.kidFree=true; opt.to=opt.from; t.innerHTML=`${esc(cityName(opt.from))}<small>Start in the air over ${esc(cityName(opt.from))}. The yellow arrow points to the next sight. Press LAND to land at the closest airport.</small>`; todAll(); }
 let kidPick='from';
 function kidMapOpen(){ kidPick='from'; const box=$('kidDots'); box.innerHTML=''; for(const a of KAPT()){ const b=document.createElement('button'); b.className='kdot'; b.style.left=((a.lon+180)/360*100)+'%'; b.style.top=((90-a.lat)/180*100)+'%'; b.dataset.ic=a.icao; b.innerHTML='<span>'+esc(cityName(a.icao))+'</span>'; b.title=cityName(a.icao); b.onclick=()=>kidMapPick(a.icao); box.appendChild(b); } kidMapMark(); $('kidMapMsg').textContent='Tap the city you want to fly from'; $('kidMap').style.display='flex';
   const w=document.querySelector('#kidMap .wrap'); const a=sim.APT[opt.from]; if(a)setTimeout(()=>{ w.scrollLeft=(a.lon+180)/360*w.scrollWidth-w.clientWidth/2; },50); }
@@ -621,7 +622,30 @@ function kidBind(){ const hold=(id,key)=>{ const b=$(id); const on=e=>{e.prevent
   hold('kUp','KidU'); hold('kDown','KidD'); hold('kLeft','KidL'); hold('kRight','KidR');
   $('kGo').onclick=kidGo; $('kWheels').onclick=kidWheels; $('kFlaps').onclick=kidFlaps; $('kLand').onclick=kidLand; $('kFast').onclick=()=>kidSpeed(1); $('kSlow').onclick=()=>kidSpeed(-1); $('kTime').onclick=kidTime; $('kCam').onclick=()=>setView(view==='cockpit'?'chase':'cockpit');
   $('kidMapBtn').onclick=kidMapOpen; $('kidDone').onclick=kidMapDone; 
-  $('kidFly').onclick=()=>startFlight('explore'); $('bReset').onclick=resetFlight; $('bFF').onclick=fastForward; $('kidWhen').onclick=e=>{ const b=e.target.closest('button'); if(!b)return; opt.tod=b.dataset.v; $('tod').value=opt.tod; W.setTime(opt.tod); kidTripUI(); }; }
+  $('kidFly').onclick=()=>startFlight('explore'); $('bReset').onclick=resetFlight; $('bFF').onclick=fastForward; $('bTime').onclick=()=>{ const f=$('todFly'); f.classList.toggle('open'); if(f.classList.contains('open'))todRender($('todFlyBox'),true); }; }
+
+
+/* ---------------- time of day ---------------- */
+// Five presets (placed by the real sun for that city today) and an any-hour slider as an add-on.
+// The same control sits in the menu, in Explore and, during a flight, under the Time button.
+const TODP=[['dawn','Dawn','🌅'],['day','Day','☀️'],['dusk','Sunset','🌇'],['night','Night','🌙'],['now','Now','🕑']];
+function todPlace(inFlight){ const T=FS.tod; return T.place(inFlight?T.nearest(S.lat,S.lon):opt.from); }
+function todRender(box,inFlight){ if(!box||!FS.tod)return; const T=FS.tod, p=todPlace(inFlight); if(!p)return; const pr=T.presets(p), sel=opt.tod;
+  const hr=typeof sel==='number'?sel:Math.round(T.localHour(inFlight?W.time.ms:T.instant(sel,p),p)*4)/4%24;
+  box.innerHTML='<div class="todp">'+TODP.map(([v,n,ic])=>`<button data-v="${v}" aria-pressed="${sel===v}"><i aria-hidden="true">${ic}</i><b>${n}</b><small>${T.fmt(v==='now'?Date.now():pr[v],p)}</small></button>`).join('')+'</div>'
+   +`<div class="todx"><a href="#" class="todPick">${box._open?'Hide the time slider':'Pick a time'}</a><div class="todSl"${box._open?'':' hidden'}><input type="range" min="0" max="23.75" step="0.25" value="${hr}" aria-label="Time of day"><span>${T.hourLabel(hr)} in ${esc(p.city)}</span></div></div>`;
+  box._in=inFlight; box._p=p;
+  if(box._bound)return; box._bound=true;
+  box.addEventListener('click',e=>{ const b=e.target.closest('button[data-v]'); if(b){ opt.tod=b.dataset.v; box._open=false; todApply(box._in); return; }
+    if(e.target.closest('.todPick')){ e.preventDefault(); box._open=!box._open; todRender(box,box._in); } });
+  box.addEventListener('input',e=>{ if(e.target.type!=='range')return; const v=+e.target.value; opt.tod=v; const sp=box.querySelector('.todSl span'); if(sp)sp.textContent=FS.tod.hourLabel(v)+' in '+box._p.city;
+    box.querySelectorAll('.todp button').forEach(b=>b.setAttribute('aria-pressed','false')); W.setTime(v,box._p.ic); });
+  box.addEventListener('change',e=>{ if(e.target.type==='range')todSave(); }); }
+function todSave(){ try{localStorage.setItem('fd-opt',JSON.stringify(opt));}catch(e){} }
+function todApply(inFlight){ const p=todPlace(inFlight); W.setTime(opt.tod,p&&p.ic); todSave(); todAll(); }
+function todAll(){ todRender($('todMenu'),false); todRender($('todKid'),false); if($('todFly').classList.contains('open'))todRender($('todFlyBox'),true); }
+let todT=0; function todClock(now){ if(now-todT<1000)return; todT=now; const b=$('bTime'); if(state!=='menu'&&b&&W.clock){ const t='🕑 '+W.clock().label; if(b.textContent!==t)b.textContent=t; }
+  if(now%30000<1000){ /* keep the Now times fresh */ const ae=document.activeElement; if(state==='menu'&&!(ae&&ae.type==='range'))todRender(opt.mode==='kids'?$('todKid'):$('todMenu'),false); } }
 
 /* ---------------- boot ---------------- */
 function boot(){
