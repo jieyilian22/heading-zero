@@ -115,21 +115,8 @@ function startFlightNow(ov){ if(typeof ov==='string'){ const keep=opt.start; opt
   if(TUT.on)TUT.begin();
   document.body.classList.remove('kidsfly','kidfly2','kidland'); W.setKids&&W.setKids(opt.mode==='kids'); if(opt.mode==='kids')kidInit(opt.start==='explore');
 }
-function briefCard(){ const r=$('report'),c=$('reportCard'); const ex=opt.mode==='kids';
-  const rows=ex?[['◀ ▶','Turn left and right'],['▲ ▼','Climb and go down'],['W  S','Faster and slower (80 to 250 kt), or the FASTER and SLOWER buttons'],['★','Follow the yellow arrow to the next sight'],['LAND','Land at the closest airport'],['↺ Reset','Start again over the city']]
-    :[['W  S','More or less power (or the POWER buttons)'],['▲ ▼ ◀ ▶','Fly the plane: ▲ lifts the nose'],['Take off','Full power, then at '+(S.fms.vr||145)+' kt hold ▲ gently'],['↺ Reset','Start the flight again (top right)']];
-  c.innerHTML=`<h2>${ex?'Explore '+esc(cityName(opt.from)):'Ready to fly'}</h2><table class="brief">${rows.map(([k,v])=>`<tr><td><span class="kbd">${k}</span></td><td>${v}</td></tr>`).join('')}</table><div class="btns"><button class="pri" id="tkGo">FLY</button></div>`;
-  r.style.display='grid'; S.paused=true; const go=()=>{ r.style.display='none'; S.paused=false; lastStepT=performance.now(); canvasEl.focus&&canvasEl.focus(); if(ex&&S.kid)kidSay(S.kid.hello||''); }; $('tkGo').onclick=go; $('tkGo').focus(); $('tkGo').onkeydown=e=>{e.preventDefault();go();}; }
-function takeoffCard(){ const r=$('report'),c=$('reportCard'); const vr=S.fms.vr||'VR';
-  c.innerHTML=`<h2>How to take off</h2><table>
-  <tr><td><span class="kbd">W</span> tap twice</td><td>Takeoff thrust (FLX/MCT)</td></tr>
-  <tr><td>Wait for ${vr} kt</td><td>Speed shows top left</td></tr>
-  <tr><td><span class="kbd">${noseUpKey()}</span> hold</td><td>Nose up to about 15°</td></tr>
-  <tr><td><span class="kbd">G</span></td><td>Gear up once climbing</td></tr>
-  <tr><td><span class="kbd">A</span></td><td>Autopilot on above 1,000 ft</td></tr></table>
-  <p style="color:var(--dim);font-size:13px">${realStick()?'The down arrow pulls the nose UP, like a real sidestick.':'The up arrow lifts the nose and the down arrow lowers it.'} ${opt.mode==='casual'?'In casual mode the parking brake releases itself, and the game rotates for you if you miss it.':'In expert mode release the parking brake with P first.'} H shows every control.</p>
-  <div class="btns"><button class="pri" id="tkGo">Got it</button></div>`;
-  r.style.display='grid'; const go=()=>{r.style.display='none';canvasEl.focus&&canvasEl.focus();}; $('tkGo').onclick=go; $('tkGo').focus(); $('tkGo').onkeydown=e=>{e.preventDefault();go();}; }
+function briefCard(){ const ex=opt.mode==='kids'; qrcShow(ex?'explore':'takeoff',{brief:true,pause:true,after:()=>{ if(ex&&S.kid)kidSay(S.kid.hello||''); }}); }
+function takeoffCard(){ qrcShow('takeoff',{brief:true}); }
 function addHoops(){
   hoops.forEach(h=>h.parent&&h.parent.remove(h)); hoops=[];
   if(opt.mode==='study')return; const ap=sim.APT[opt.to], g=W.airportGroups[opt.to], r=S.fms.arrRwy; if(!g||!r)return;
@@ -175,7 +162,7 @@ FS.input={
 function snap(v){ v=clamp(v,-1,1); for(const d of [0,0.6,0.8,1]){ if(Math.abs(v-d)<0.03)return d; } return v; }
 window.addEventListener('keydown',e=>{
   if(state==='paused'&&e.code==='Escape'){togglePause();return;}
-  if(state==='flight'&&$('report').style.display==='grid'&&$('tkGo')){ $('report').style.display='none'; e.preventDefault(); return; }
+  if(state==='flight'&&$('report').style.display==='grid'&&$('tkGo')){ $('tkGo').click(); e.preventDefault(); return; }
   if(state!=='flight')return; if(e.target&&e.target.blur&&e.target!==document.body)e.target.blur();
   if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
   const k=e.key; keys[e.code]=true; keys.shift=e.shiftKey;
@@ -194,7 +181,7 @@ window.addEventListener('keydown',e=>{
     case 'KeyC':setView(view==='cockpit'?'chase':view==='chase'?'flyby':'cockpit');break;
     case 'Digit1':case 'Digit2':S._looked=1;case 'Digit3':case 'Digit4':case 'Digit5': if(view!=='cockpit')setView('cockpit'); Object.assign(head,PRESETS[+e.code.slice(-1)]); break;
     case 'Tab':$('flow').style.display=$('flow').style.display==='block'?'none':'block';break;
-    case 'KeyH':$('help').style.display='grid';break;
+    case 'KeyH': if($('report').style.display==='grid')break; qrcShow(qrcPhase()); break;
     case 'KeyL':lmLabelsOn=!lmLabelsOn; toast('Landmark labels '+(lmLabelsOn?'on':'off')); break;
     case 'Escape':togglePause();break;
     case 'KeyU':S._revHeld=true;break;
@@ -646,6 +633,27 @@ function todApply(inFlight){ const p=todPlace(inFlight); W.setTime(opt.tod,p&&p.
 function todAll(){ todRender($('todSet'),false); todRender($('todMenu'),false); todRender($('todKid'),false); if($('todFly').classList.contains('open'))todRender($('todFlyBox'),true); }
 let todT=0; function todClock(now){ if(now-todT<1000)return; todT=now; const b=$('bTime'); if(state!=='menu'&&b&&W.clock){ const t='🕑 '+W.clock().label; if(b.textContent!==t)b.textContent=t; }
   if(now%30000<1000){ /* keep the Now times fresh */ const ae=document.activeElement; if(state==='menu'&&!(ae&&ae.type==='range'))todRender(opt.mode==='kids'?$('todKid'):$('todMenu'),false); } }
+
+/* ---------------- quick-reference cards: the keys for each phase of flight ---------------- */
+const QRC_ORDER=['takeoff','cruise','landing'];
+function qrcData(ph){ const nu=noseUpKey(), nd=nu==='↑'?'↓':'↑', vr=S.fms&&S.fms.vr||145;
+  if(ph==='explore')return {t:'EXPLORE',cols:[['FLY',[['←','Turn left'],['→','Turn right'],['↑','Climb',1],['↓','Go down']]],['SPEED',[['W','Faster',1],['S','Slower']]]],tip:'Follow the yellow arrow to the next sight. Press LAND when you want to come down.'};
+  if(ph==='takeoff')return {t:'TAKEOFF',cols:[['ENGINES & CONFIG',[['F','Flaps'],['W','More thrust',1],['S','Less thrust'],['Space','Brakes',0,1]]],['FLY THE PLANE',[[nu,'Nose up',1],[nd,'Nose down'],['G','Gear up']]]],tip:`Tap <b>W</b> twice for takeoff thrust, then at ${vr} kt hold <b>${nu}</b> gently.${opt.mode==='study'?' Release the parking brake with P first.':''}`};
+  if(ph==='cruise')return {t:'CRUISE',cols:[['AUTOMATION',[['A','Autopilot',1],['⇧ A','Autothrust',0,1],['T','Speed up time',1]]],['LOOK AROUND',[['C','Camera'],['L','Labels'],['Esc','Pause']]]],tip:'Autopilot on with <b>A</b> above 1,000 ft, then <b>T</b> speeds up time on long flights.'};
+  return {t:'LANDING',cols:[['CONFIGURE',[['F','Flaps',1],['G','Gear down',1],['K','Speed brake']]],['TOUCHDOWN',[['S','Idle'],[nu,'Flare'],['Space','Brakes',0,1],['U','Reverse']]]],tip:`Flaps and gear down by 10 nm. Idle at 20 ft, a little <b>${nu}</b>, then hold <b>Space</b>.`}; }
+function qrcPhase(){ if(opt.mode==='kids')return 'explore'; const p=S.fms&&S.fms.phase||'PREFLIGHT'; if(p==='PREFLIGHT'||p==='TAKEOFF')return 'takeoff'; if(p==='CLIMB'||p==='CRUISE')return 'cruise'; return 'landing'; }
+function qrcShow(ph,o){ o=o||{}; const r=$('report'),c=$('reportCard'); c.className='card qrcCard'; const d=qrcData(ph);
+  const key=([k,n,hl,w])=>`<div class="k${hl?' hl':''}"><b class="${w||k.length>2?'w':''}">${esc(k)}</b><span>${esc(n)}</span></div>`;
+  const tabs=ph==='explore'?'':`<div class="tabs">${QRC_ORDER.map((p,i)=>`<button data-p="${p}" aria-pressed="${p===ph}">${i+1} ${p.toUpperCase()}</button>`).join('')}</div>`;
+  c.innerHTML=`<div class="qrc"><div class="top"><div><small>QUICK REFERENCE · A320NEO</small><h2>${d.t}</h2></div>${tabs}</div>
+   <div class="grp">${d.cols.map(([h,ks])=>`<div class="col"><small>${h}</small><div class="kr">${ks.map(key).join('')}</div></div>`).join('')}</div>
+   <div class="tip"><i>TIP</i><div>${d.tip}</div></div>
+   <div class="ft"><span>${o.brief?'Any key to start':'H opens this card · any key closes'}</span><span style="display:flex;gap:8px">${o.brief?'':'<button id="qrcAll">All controls</button>'}<button class="pri" id="tkGo">${o.brief?(ph==='explore'?'FLY':'Got it'):'Close'}</button></span></div></div>`;
+  r.style.display='grid'; if(o.pause)S.paused=true;
+  const go=()=>{ r.style.display='none'; c.className='card'; if(o.pause){ S.paused=false; lastStepT=performance.now(); } canvasEl.focus&&canvasEl.focus(); o.after&&o.after(); };
+  $('tkGo').onclick=go; $('tkGo').focus(); $('tkGo').onkeydown=e=>{e.preventDefault();go();};
+  c.querySelectorAll('.tabs button').forEach(b=>b.onclick=e=>{ e.stopPropagation(); qrcShow(b.dataset.p,o); });
+  if($('qrcAll'))$('qrcAll').onclick=()=>{ go(); $('help').style.display='grid'; }; }
 
 /* ---------------- title screen ---------------- */
 function titleShow(){ document.body.classList.add('title'); if(matchMedia('(hover:none)').matches)$('titleGo').textContent='▸ TAP TO CONTINUE ◂'; $('title').focus({preventScroll:true});
