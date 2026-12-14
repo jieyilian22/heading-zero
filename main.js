@@ -84,7 +84,7 @@ function summary(){
   if(opt.mode==='study'&&opt.start==='cold')html+=`<div class="c">COLD AND DARK: use the checklist (Tab).</div>`;
   $('summary').innerHTML=html;
 }
-function preview(){
+function preview(){ try{ fidsRender(); }catch(e){}
   const w=windFor(); sim.setup({mode:opt.mode,mini:opt.mode==='kids',scenic:opt.mode!=='study',from:opt.from,to:opt.to,depRwy:opt.depRwy,arrRwy:opt.arrRwy,start:'runway',windDir:w.dir,windSpd:w.spd,gust:w.gust});
   for(const k of Object.keys(S))if(k[0]==='_')delete S[k]; S.kidCam=null; S.rateReq=1; S.timeAccel=1;
   sim.step(0.001); W.setOrigin(S.lat,S.lon); W.loadAirports([...new Set([opt.from,opt.to])]); loadTerrain(); W.setTime(opt.tod,opt.from); todAll(); W.setClouds(opt.wx==='strong'?'broken':opt.wx==='moderate'?'scattered':'few');
@@ -495,7 +495,7 @@ const CITY_FIX={WMKK:'Kuala Lumpur',VMMC:'Macau',RCTP:'Taipei',RKPC:'Jeju',LTFJ:
 for(const a of AIRPORTS)if(CITY_FIX[a.icao])a.city=CITY_FIX[a.icao];
 FS.AIRPORTS=AIRPORTS; FS.cityName=ic=>cityName(ic);
 function cityName(ic){ const a=AIRPORTS.find(x=>x.icao===ic); if(!a)return ic; return (a.city||a.name).replace(/\s*\(.*\)/,'').split(',')[0]; }
-function kidTripUI(){ const t=$('kidTrip'); if(!t)return; opt.kidFree=true; opt.to=opt.from; t.innerHTML=`${esc(cityName(opt.from))}<small>Start in the air over ${esc(cityName(opt.from))}. The yellow arrow points to the next sight. Press LAND to land at the closest airport.</small>`; todAll(); }
+function kidTripUI(){ const t=$('kidTrip'); if(!t)return; opt.kidFree=true; opt.to=opt.from; t.innerHTML=`${esc(cityName(opt.from))}<small>Start in the air over ${esc(cityName(opt.from))}. The amber marker on the HUD points to the next sight. Press L to land at the closest airport.</small>`; todAll(); }
 let kidPick='from';
 function kidMapOpen(){ kidPick='from'; const box=$('kidDots'); box.innerHTML=''; for(const a of KAPT()){ const b=document.createElement('button'); b.className='kdot'; b.style.left=((a.lon+180)/360*100)+'%'; b.style.top=((90-a.lat)/180*100)+'%'; b.dataset.ic=a.icao; b.innerHTML='<span>'+esc(cityName(a.icao))+'</span>'; b.title=cityName(a.icao); b.onclick=()=>kidMapPick(a.icao); box.appendChild(b); } kidMapMark(); $('kidMapMsg').textContent='Tap the city you want to fly from'; $('kidMap').style.display='flex';
   const w=document.querySelector('#kidMap .wrap'); const a=sim.APT[opt.from]; if(a)setTimeout(()=>{ w.scrollLeft=(a.lon+180)/360*w.scrollWidth-w.clientWidth/2; },50); }
@@ -805,7 +805,21 @@ function depRender(flipI){ const r=$('depRows'); if(!r)return; if(r.children.len
   $('depLog').textContent='*** A320NEO FMGS  HZ-OS V.2026.12 ***\n>ORIGIN '+opt.from+'  '+cityName(opt.from).toUpperCase()+'\n>WIND '+String(w.dir).padStart(3,'0')+'/'+w.spd+'KT  '+wx+'\n>PHOTOREAL CITIES  '+(document.body.classList.contains('cesium')?'ONLINE':'STANDBY')+'\n>314 LANDMARKS LOADED\n>REAL SKY / TIME OF DAY ENABLED';
   $('acars').innerHTML=`<div class="rterm"><div class="t">ACARS ${String(140+depSel).padStart(4,'0')} / ${esc(clk)}</div>${esc(d.txt.replace(/\n/g,' '))}<div class="go">&gt; ${d.id==='settings'?'PRESS ENTER TO OPEN':'PRESS ENTER TO BOARD'}</div></div>`;
   $('depVer').textContent='VER. 2026.12.14_'+depHHMM(0);
-  $('stubGate').textContent=d.id==='settings'?'-':depGate(opt.from+d.id); $('stubTime').textContent=depHHMM(0); $('stubFrom').textContent=opt.from; $('stubWx').textContent=wx; }
+}
+// Check-in screen (after picking a mode): split-flap board with this flight BOARDING among real departures, and the boarding pass
+let fidsKey='';
+function fidsRender(){ const r=$('fidsRows'); if(!r||document.body.classList.contains('dep'))return; const ex=opt.mode==='kids';
+  const fl=(s,n,cls)=>{ s=String(s).toUpperCase().padEnd(n).slice(0,n); let o=''; for(let k=0;k<n;k++){ const c=s[k]; o+=`<span class="ch" style="--d:${k*22}ms">${c===' '?'&#160;':esc(c)}</span>`; } return `<span class="fl">${o}</span>`; };
+  const from=AIRPORTS.find(a=>a.icao===opt.from)||{lat:0,lon:0}; let h=0; for(const c of opt.from)h=(h*31+c.charCodeAt(0))%9973;
+  const others=AIRPORTS.filter(a=>a.icao!==opt.from&&a.icao!==opt.to).map(a=>[a,(a.icao.charCodeAt(1)*7+a.icao.charCodeAt(3)*13+h)%97]).sort((x,y)=>x[1]-y[1]).slice(0,4).map(x=>x[0]);
+  const me={t:depHHMM(10),n:ex?'SIGHTSEEING':cityName(opt.to),f:'HZ'+String(1+h%899).padStart(3,'0'),g:depGate(opt.from+opt.to),st:'BOARDING',me:1};
+  const rows=[me,...others.map((a,i)=>({t:depHHMM(25+i*15),n:cityName(a.icao),f:['QF','VA','SQ','NZ','CX','EK','JL','UA'][(h+i)%8]+(100+(h*7+i*131)%800),g:'ABCD'[(h+i+1)%4]+(1+(h+i*3)%9),st:['ON TIME','ON TIME','DELAYED','GO TO GATE'][(h+i)%4]}))];
+  const key=rows.map(x=>x.n+x.st).join(); const flip=key!==fidsKey; fidsKey=key;
+  r.innerHTML=rows.map(x=>`<div class="row${x.me?' on':''}"><i class="ar"></i><div>${fl(x.t,5)}</div><div>${fl(x.n,13)}</div><div class="gt">${fl(x.g,2)}</div><div class="st ${x.st==='BOARDING'?'go':x.st==='DELAYED'?'':''}">${fl(x.st,10)}</div></div>`).join('');
+  if(flip)[...r.children].forEach(c=>c.classList.add('flip'));
+  $('fidsClock').textContent=cityName(opt.from).toUpperCase()+' · '+depClock(); $('fidsNote').textContent=me.f+' · '+(ex?'SCENIC FLIGHT':'A320NEO')+' · CHECK-IN OPEN';
+  const w=windFor(), wx={calm:'FEW CLOUDS',light:'LIGHT WIND',moderate:'XWIND 15KT',strong:'GUSTS 25KT'}[opt.wx]||'';
+  $('stubFrom').textContent=opt.from; $('stubTo').textContent=ex?opt.from:opt.to; $('stubGate').textContent=me.g; $('stubTime').textContent=me.t; $('stubWx').textContent=me.f+' · '+String(w.dir).padStart(3,'0')+'/'+w.spd+'KT · '+wx; }
 function depMove(dir){ let i=depSel; for(let n=0;n<DEP.length;n++){ i=(i+dir+DEP.length)%DEP.length; if(!(DEP[i].id==='expert'&&!EXPERT_ON))break; } if(i!==depSel){ depSel=i; depRender(); FS.audio&&FS.audio.click&&FS.audio.click(); } }
 function depShow(){ document.body.classList.add('dep'); dep3dOn(true); $('setPanel').classList.remove('open'); $('dep').classList.remove('set'); $('board').style.display=''; const m=DEP.findIndex(d=>d.mode===opt.mode); if(m>=0&&!(DEP[m].id==='expert'&&!EXPERT_ON))depSel=m; depRender(); const b=$('depRows').children[depSel]; b&&b.focus({preventScroll:true}); }
 function depHide(){ document.body.classList.remove('dep'); dep3dOn(false); }
@@ -813,7 +827,7 @@ function dep3dOn(on){ $('dep').classList.add('live'); }
 function depBoard(i){ const d=DEP[i]; if(!d||(d.id==='expert'&&!EXPERT_ON))return;
   if(d.id==='settings'){ setOpen(); return; }
   if(d.id==='learn'){ depHide(); TUT.startLesson(0); return; }
-  opt.mode=d.mode; $('planTitle').textContent=d.title; document.querySelectorAll('#modeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===opt.mode)); simpleUI(); preview(); depHide(); $('planBack').focus(); }
+  opt.mode=d.mode; $('planTitle').textContent=d.title; document.querySelectorAll('#modeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===opt.mode)); simpleUI(); preview(); depHide(); fidsRender(); $('planBack').focus(); }
 function depBind(){ const sr=$('sceneryRow'); if(sr)$('setHidden').appendChild(sr);
   $('depRows').addEventListener('click',e=>{ const b=e.target.closest('.row'); if(!b||b.disabled)return; depSel=+b.dataset.i; depBoard(depSel); });
   $('depRows').addEventListener('mouseover',e=>{ const b=e.target.closest('.row'); if(!b||b.disabled||+b.dataset.i===depSel)return; const o=depSel; depSel=+b.dataset.i; depRender([o,depSel]); });
