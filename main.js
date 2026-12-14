@@ -11,7 +11,7 @@ const EXPERT_ON=/[?&]expert\b/.test(location.search); if(!EXPERT_ON&&opt.mode===
 /* ---------------- audio ---------------- */
 const AU={ctx:null,on:false};
 FS.audio={
-  init(){ if(AU.ctx)return; try{ const C=new (window.AudioContext||window.webkitAudioContext)(); AU.ctx=C; const master=C.createGain(); master.gain.value=0.6; master.connect(C.destination); AU.master=master;
+  init(){ if(AU.ctx)return; try{ const C=new (window.AudioContext||window.webkitAudioContext)(); AU.ctx=C; const master=C.createGain(); master.gain.value=0.6*(opt.vol==null?100:opt.vol)/100; master.connect(C.destination); AU.master=master;
     const nb=C.createBuffer(1,C.sampleRate*2,C.sampleRate); const dd=nb.getChannelData(0); let b=0; for(let i=0;i<dd.length;i++){b=0.97*b+0.03*(Math.random()*2-1);dd[i]=b*3;}
     const mk=(type,f)=>{const s=C.createBufferSource();s.buffer=nb;s.loop=true;const fl=C.createBiquadFilter();fl.type=type;fl.frequency.value=f;const g=C.createGain();g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(master);s.start();return {fl,g};};
     AU.rumble=mk('lowpass',180); AU.roar=mk('bandpass',900); AU.wind=mk('bandpass',500);
@@ -249,7 +249,7 @@ function fastForward(){ const f=S.fms; if(!ffK)return; const kind=ffK; let lat=S
   S.lat=back[0]; S.lon=back[1]; f.leg=leg; const a=S.d.att; sim.setAtt(h,a.pitch,0); S.v.set(Math.sin(h*DEG)*spd,S.v.y,-Math.cos(h*DEG)*spd);
   S.fuel=Math.max(2500,S.fuel-moved/1000*2.7); W.setOrigin(S.lat,S.lon); toast('Skipped '+Math.round(moved/1852)+' nm of '+(kind==='sea'?'open ocean':'desert')); ffT=0; }
 function skipToDescent(){ const keep=opt.start; opt.start='tod'; startFlightNow(); opt.start=keep; toast('Skipped ahead to the top of descent'); }
-let lmLabelsOn=true, lmSeen={}, lmFactT=0, lmLabT=0; const lmEls={};
+let lmLabelsOn=opt.lmLabels!==false, lmSeen={}, lmFactT=0, lmLabT=0; const lmEls={};
 function landmarkLabels(){ const now=performance.now(); if(now-lmLabT<80)return; lmLabT=now; const lay=$('lmLayer'); const used={};
   if(lmLabelsOn&&state!=='menu'){ const W2=window.innerWidth,H2=window.innerHeight; const v=new THREE.Vector3();
     for(const g of W.landmarksVisible()){ const l=g.userData.l; if(!l.f&&l.t!=='cbd')continue; if(l.t==='cbd')continue; const d=g.userData.dist||1e9; if(d>(l.t==='fuji'?160000:30000))continue;
@@ -643,7 +643,7 @@ function todRender(box,inFlight){ if(!box||!FS.tod)return; const T=FS.tod, p=tod
   box.addEventListener('change',e=>{ if(e.target.type==='range')todSave(); }); }
 function todSave(){ try{localStorage.setItem('fd-opt',JSON.stringify(opt));}catch(e){} }
 function todApply(inFlight){ const p=todPlace(inFlight); W.setTime(opt.tod,p&&p.ic); todSave(); todAll(); }
-function todAll(){ todRender($('todMenu'),false); todRender($('todKid'),false); if($('todFly').classList.contains('open'))todRender($('todFlyBox'),true); }
+function todAll(){ todRender($('todSet'),false); todRender($('todMenu'),false); todRender($('todKid'),false); if($('todFly').classList.contains('open'))todRender($('todFlyBox'),true); }
 let todT=0; function todClock(now){ if(now-todT<1000)return; todT=now; const b=$('bTime'); if(state!=='menu'&&b&&W.clock){ const t='🕑 '+W.clock().label; if(b.textContent!==t)b.textContent=t; }
   if(now%30000<1000){ /* keep the Now times fresh */ const ae=document.activeElement; if(state==='menu'&&!(ae&&ae.type==='range'))todRender(opt.mode==='kids'?$('todKid'):$('todMenu'),false); } }
 
@@ -672,22 +672,64 @@ function depRender(flipI){ const r=$('depRows'); if(!r)return; r.innerHTML=DEP.m
   const w=windFor(), wx={calm:'FEW CLOUDS',light:'LIGHT WIND',moderate:'XWIND 15KT',strong:'GUSTS 25KT'}[opt.wx]||'';
   $('stubWx').textContent=String(w.dir).padStart(3,'0')+'/'+w.spd+'KT · '+wx; }
 function depMove(dir){ let i=depSel; for(let n=0;n<DEP.length;n++){ i=(i+dir+DEP.length)%DEP.length; if(!(DEP[i].id==='expert'&&!EXPERT_ON))break; } if(i!==depSel){ depSel=i; depRender(i); FS.audio&&FS.audio.click&&FS.audio.click(); } }
-function depShow(){ document.body.classList.add('dep'); $('setPanel').classList.remove('open'); $('board').style.display=''; const m=DEP.findIndex(d=>d.mode===opt.mode); if(m>=0&&!(DEP[m].id==='expert'&&!EXPERT_ON))depSel=m; depRender(); const b=$('depRows').children[depSel]; b&&b.focus({preventScroll:true}); }
+function depShow(){ document.body.classList.add('dep'); $('setPanel').classList.remove('open'); $('dep').classList.remove('set'); $('board').style.display=''; const m=DEP.findIndex(d=>d.mode===opt.mode); if(m>=0&&!(DEP[m].id==='expert'&&!EXPERT_ON))depSel=m; depRender(); const b=$('depRows').children[depSel]; b&&b.focus({preventScroll:true}); }
 function depHide(){ document.body.classList.remove('dep'); }
 function depBoard(i){ const d=DEP[i]; if(!d||(d.id==='expert'&&!EXPERT_ON))return;
-  if(d.id==='settings'){ $('board').style.display='none'; $('setPanel').classList.add('open'); $('setBack').focus(); return; }
+  if(d.id==='settings'){ setOpen(); return; }
   if(d.id==='learn'){ depHide(); TUT.startLesson(0); return; }
   opt.mode=d.mode; $('planTitle').textContent=d.title; document.querySelectorAll('#modeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===opt.mode)); simpleUI(); preview(); depHide(); $('planBack').focus(); }
-function depBind(){ const sr=$('sceneryRow'); if(sr)$('setBody').appendChild(sr);
+function depBind(){ const sr=$('sceneryRow'); if(sr)$('setHidden').appendChild(sr);
   $('depRows').addEventListener('click',e=>{ const b=e.target.closest('.row'); if(!b||b.disabled)return; depSel=+b.dataset.i; depBoard(depSel); });
   $('depRows').addEventListener('mouseover',e=>{ const b=e.target.closest('.row'); if(!b||b.disabled||+b.dataset.i===depSel)return; depSel=+b.dataset.i; depRender(depSel); });
-  $('planBack').onclick=depShow; $('setBack').onclick=depShow;
+  $('planBack').onclick=depShow; setBind();
   window.addEventListener('keydown',e=>{ if(state!=='menu'||$('kidMap').style.display==='flex'||$('report').style.display==='grid')return;
-    if(document.body.classList.contains('dep')){ if($('setPanel').classList.contains('open')){ if(e.code==='Escape'){ e.preventDefault(); depShow(); } return; }
+    if(document.body.classList.contains('dep')){ if($('setPanel').classList.contains('open')){ setKey(e); return; }
       if(e.code==='ArrowDown'||e.code==='ArrowUp'){ e.preventDefault(); depMove(e.code==='ArrowDown'?1:-1); const b=$('depRows').children[depSel]; b&&b.focus({preventScroll:true}); }
       else if(e.code==='Enter'||e.code==='NumpadEnter'){ e.preventDefault(); depBoard(depSel); } return; }
     if(e.code==='Escape'&&!(e.target&&e.target.tagName==='SELECT')){ e.preventDefault(); depShow(); } });
   setInterval(()=>{ if(document.body.classList.contains('dep')&&state==='menu')depRender(); },20000); }
+
+/* ---------------- settings ---------------- */
+const SET_TABS=['GAMEPLAY','CONTROLS','DISPLAY','AUDIO'];
+const SET=[
+  {t:0,k:'wx',n:'Weather',o:[['calm','Calm, few clouds'],['light','Light wind'],['moderate','15 kt crosswind'],['strong','Gusty 25 kt']],h:'Wind and cloud for Free Flight. Runways are picked to face into the wind.'},
+  {t:0,k:'start',n:'Free Flight start',o:[['runway','On the runway'],['cold','Cold and dark'],['tod','Top of descent'],['final','12 nm final']],h:'Where a Free Flight begins. Cold and dark means switching everything on yourself.'},
+  {t:0,k:'fullCockpit',n:'Cockpit switches',o:[[false,'Only what you need'],[true,'All switches']],h:'Hide switches you never need in Casual, or show the whole flight deck.'},
+  {t:1,k:'realStick',n:'Pitch keys',o:[[false,'↑ = nose up'],[true,'↓ = nose up']],h:'<b>↓ = nose up</b> works like a real sidestick or joystick: pull back to climb. Expert always uses it.'},
+  {t:1,k:'keys',n:'All keyboard controls',o:[[0,'Press H in flight']],h:'W / S thrust, arrows to fly, F / V flaps, G gear, Space brakes, C camera, Esc pause.'},
+  {t:2,k:'scenery',n:'Scenery',o:[['real','Photoreal 3D cities'],['osm','Satellite + simple 3D'],['classic','Classic, lighter']],h:'<b>Photoreal</b> shows real 3D cities from Google. Classic is lighter, for older computers.'},
+  {t:2,k:'lmLabels',n:'Landmark labels',o:[[true,'On'],[false,'Off']],h:'Names floating over famous landmarks. L switches them in flight.'},
+  {t:3,k:'vol',n:'Volume',bar:true,h:'Engine, wind and cockpit sounds.'}];
+const SD={tab:0,row:0,d:{}};
+function setVals(){ const sc=$('scenery'); return {wx:opt.wx,start:opt.start,fullCockpit:!!opt.fullCockpit,realStick:!!opt.realStick,keys:0,scenery:sc?sc.value:'real',lmLabels:opt.lmLabels!==false,vol:opt.vol==null?100:opt.vol}; }
+function setRowsOf(t){ return SET.filter(r=>r.t===t); }
+function setRender(){ const P=$('setPanel'); P.className='open tab'+SD.tab;
+  $('setTabs').innerHTML=SET_TABS.map((n,i)=>`<button role="tab" aria-selected="${i===SD.tab}" data-t="${i}">${n}</button>`).join('');
+  const rows=setRowsOf(SD.tab); SD.row=clamp(SD.row,0,rows.length-1);
+  $('setRows').innerHTML=rows.map((r,i)=>{ const v=SD.d[r.k];
+    const ctl=r.bar?`<div class="bar"><input type="range" min="0" max="100" step="5" value="${v}" aria-label="${r.n}" data-k="${r.k}"><span>${v}</span></div>`
+      :r.o.length===1?`<div class="sel"><b>${esc(r.o[0][1])}</b></div>`:`<div class="sel"><button aria-label="Previous" data-k="${r.k}" data-d="-1">◀</button><b>${esc((r.o.find(o=>o[0]===v)||r.o[0])[1])}</b><button aria-label="Next" data-k="${r.k}" data-d="1">▶</button></div>`;
+    return `<div class="srow${i===SD.row?' on':''}" data-i="${i}"><div class="n">${esc(r.n)}</div>${ctl}</div>`; }).join('');
+  const r=rows[SD.row]; $('setHelp').innerHTML=r?`<b>${esc(r.n)}:</b> ${r.h}`:''; }
+function setStep(k,d){ const r=SET.find(x=>x.k===k); if(!r||(r.o&&r.o.length<2))return; if(r.bar){ SD.d[k]=clamp(SD.d[k]+d*10,0,100); } else { const i=r.o.findIndex(o=>o[0]===SD.d[k]); SD.d[k]=r.o[(i+d+r.o.length)%r.o.length][0]; } setRender(); }
+function setOpen(){ SD.d=setVals(); SD.tab=0; SD.row=0; $('dep').classList.add('set'); $('board').style.display='none'; todRender($('todSet'),false); setRender(); const b=$('setTabs').children[0]; b&&b.focus(); }
+function setApply(){ const d=SD.d; let wx=opt.wx!==d.wx; opt.wx=d.wx; opt.start=d.start; opt.realStick=d.realStick; opt.lmLabels=d.lmLabels; lmLabelsOn=d.lmLabels; opt.vol=d.vol; if(AU.master)AU.master.gain.value=0.6*d.vol/100;
+  if(!!opt.fullCockpit!==d.fullCockpit){ opt.fullCockpit=d.fullCockpit; try{cockpitSimplify();}catch(e){} }
+  $('start').value=opt.start; $('wx').value=opt.wx; if(wx)fillRwys(true);
+  const sc=$('scenery'); if(sc&&sc.value!==d.scenery&&!sc.querySelector(`option[value=${d.scenery}]`).disabled){ sc.value=d.scenery; sc.onchange&&sc.onchange(); }
+  preview(); depShow(); }
+function setKey(e){ const rows=setRowsOf(SD.tab); if(e.target&&e.target.type==='range'&&(e.code==='ArrowLeft'||e.code==='ArrowRight'))return;
+  if(e.code==='Escape'){ e.preventDefault(); depShow(); }
+  else if(e.code==='ArrowDown'||e.code==='ArrowUp'){ e.preventDefault(); SD.row=clamp(SD.row+(e.code==='ArrowDown'?1:-1),0,rows.length-1); setRender(); }
+  else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){ e.preventDefault(); const r=rows[SD.row]; if(r)setStep(r.k,e.code==='ArrowRight'?1:-1); }
+  else if(e.code==='KeyQ'||e.code==='KeyE'){ e.preventDefault(); SD.tab=(SD.tab+(e.code==='KeyE'?1:3))%4; SD.row=0; setRender(); }
+  else if(e.code==='Enter'&&!(e.target&&e.target.tagName==='BUTTON')){ e.preventDefault(); setApply(); } }
+function setBind(){ const P=$('setPanel');
+  $('setTabs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; SD.tab=+b.dataset.t; SD.row=0; setRender(); });
+  $('setRows').addEventListener('click',e=>{ const row=e.target.closest('.srow'); if(row){ SD.row=+row.dataset.i; } const b=e.target.closest('button[data-k]'); if(b)setStep(b.dataset.k,+b.dataset.d); else if(row&&!e.target.closest('input'))setRender(); });
+  $('setRows').addEventListener('input',e=>{ if(e.target.dataset.k){ SD.d[e.target.dataset.k]=+e.target.value; const sp=e.target.nextElementSibling; if(sp)sp.textContent=e.target.value; } });
+  $('setReset').onclick=()=>{ SD.d={wx:'calm',start:'runway',fullCockpit:false,realStick:false,keys:0,scenery:'real',lmLabels:true,vol:100}; opt.tod='day'; todApply(false); setRender(); };
+  $('setBack').onclick=depShow; $('setApply').onclick=setApply; }
 
 /* ---------------- route map (Explore city pick and Free Flight From/To) ---------------- */
 const RM={open:false,mode:'route',z:1,tx:0,ty:0,sel:null,hover:null,lmN:null,back:null};
