@@ -410,7 +410,7 @@ function frame(now){
   if(state!=='menu'){ statusLine(); warnbar(); helper(); if(now-(FS._flowT||0)>500){FS._flowT=now;flowPanel();} }
   if(toastT&&now-toastT>toastDur){$('toast').style.opacity=0;toastT=0;}
   FS.audio.update(dtR);
-  W.render(camera); hudDraw();
+  if(!(FS.dep3d&&FS.dep3d.on))W.render(camera); hudDraw();
 }
 
 
@@ -725,25 +725,26 @@ function depRow(d,i){ const on=i===depSel, dis=d.id==='expert'&&!EXPERT_ON;
   const st=d.id==='settings'?'OPEN':dis?'SOON':d.id==='expert'?'PREVIEW':on?'BOARDING':'ON TIME';
   const cls=st==='BOARDING'?'go':st==='SOON'?'soon':'';
   const t=d.id==='settings'||dis?'--:--':depHHMM(15+i*15);
-  const fl=s=>s.split(' ').map(w=>`<span class="fl">${esc(w)}</span>`).join('');
-  return `<button class="row${on?' on':''}" data-i="${i}" ${dis?'disabled aria-disabled="true"':''} aria-current="${on}"><div>${fl(t)}</div><div>${fl(d.name)}</div><div>${fl(d.id==='settings'?'-':depGate(opt.from+d.id))}</div><div class="st ${cls}">${fl(st)}</div></button>`; }
+  const fl=(s,n)=>{ s=String(s).padEnd(n).slice(0,n); let o=''; for(let k=0;k<n;k++){ const c=s[k]; o+=`<span class="ch" style="--d:${k*22}ms">${c===' '?'&#160;':esc(c)}</span>`; } return `<span class="fl" aria-label="${esc(s.trim())}">${o}</span>`; };
+  return `<button class="row${on?' on':''}" data-i="${i}" ${dis?'disabled aria-disabled="true"':''} aria-current="${on}"><i class="ar" aria-hidden="true"></i><div>${fl(t,5)}</div><div>${fl(d.name,14)}</div><div class="gt">${fl(d.id==='settings'?'-':depGate(opt.from+d.id),2)}</div><div class="st ${cls}">${fl(st,8)}</div></button>`; }
 function depRender(flipI){ const r=$('depRows'); if(!r)return; r.innerHTML=DEP.map(depRow).join('');
-  if(flipI!=null){ const el=r.children[flipI]; if(el){ el.classList.add('flip'); } }
+  if(flipI!=null){ for(const k of [].concat(flipI)){ const el=r.children[k]; if(el)el.classList.add('flip'); } }
   const d=DEP[depSel]; $('depClock').textContent=cityName(opt.from).toUpperCase()+' · '+depClock();
   $('acars').innerHTML=`<div class="t">ACARS MSG ${String(140+depSel).padStart(4,'0')} / ${esc(depClock())}</div><div class="h">${esc(d.name)}</div>${esc(d.txt)}${d.mode==='casual'?'\nA/C: A320NEO   FROM: '+esc(opt.from):''}<div class="go">&gt; ${d.id==='settings'?'PRESS ENTER TO OPEN':'PRESS ENTER TO BOARD'}</div>`;
   $('stubGate').textContent=d.id==='settings'?'-':depGate(opt.from+d.id); $('stubTime').textContent=depHHMM(0); $('stubFrom').textContent=opt.from;
   const w=windFor(), wx={calm:'FEW CLOUDS',light:'LIGHT WIND',moderate:'XWIND 15KT',strong:'GUSTS 25KT'}[opt.wx]||'';
   $('stubWx').textContent=String(w.dir).padStart(3,'0')+'/'+w.spd+'KT · '+wx; }
-function depMove(dir){ let i=depSel; for(let n=0;n<DEP.length;n++){ i=(i+dir+DEP.length)%DEP.length; if(!(DEP[i].id==='expert'&&!EXPERT_ON))break; } if(i!==depSel){ depSel=i; depRender(i); FS.audio&&FS.audio.click&&FS.audio.click(); } }
-function depShow(){ document.body.classList.add('dep'); $('setPanel').classList.remove('open'); $('dep').classList.remove('set'); $('board').style.display=''; const m=DEP.findIndex(d=>d.mode===opt.mode); if(m>=0&&!(DEP[m].id==='expert'&&!EXPERT_ON))depSel=m; depRender(); const b=$('depRows').children[depSel]; b&&b.focus({preventScroll:true}); }
-function depHide(){ document.body.classList.remove('dep'); }
+function depMove(dir){ let i=depSel; for(let n=0;n<DEP.length;n++){ i=(i+dir+DEP.length)%DEP.length; if(!(DEP[i].id==='expert'&&!EXPERT_ON))break; } if(i!==depSel){ const o=depSel; depSel=i; depRender([o,i]); FS.audio&&FS.audio.click&&FS.audio.click(); } }
+function depShow(){ document.body.classList.add('dep'); dep3dOn(true); $('setPanel').classList.remove('open'); $('dep').classList.remove('set'); $('board').style.display=''; const m=DEP.findIndex(d=>d.mode===opt.mode); if(m>=0&&!(DEP[m].id==='expert'&&!EXPERT_ON))depSel=m; depRender(); const b=$('depRows').children[depSel]; b&&b.focus({preventScroll:true}); }
+function depHide(){ document.body.classList.remove('dep'); dep3dOn(false); }
+function dep3dOn(on){ const D=FS.dep3d; if(!D)return; if(!on){ D.stop(); $('dep').classList.remove('gl'); return; } if(/[?&]nodep3d\b/.test(location.search))return; let ok=false; try{ ok=D.start($('depGL'),depGate(opt.from+'free')); }catch(e){ console.warn('gate scene failed',e); try{ D.stop(); }catch(_){} } $('dep').classList.toggle('gl',!!ok); }
 function depBoard(i){ const d=DEP[i]; if(!d||(d.id==='expert'&&!EXPERT_ON))return;
   if(d.id==='settings'){ setOpen(); return; }
   if(d.id==='learn'){ depHide(); TUT.startLesson(0); return; }
   opt.mode=d.mode; $('planTitle').textContent=d.title; document.querySelectorAll('#modeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===opt.mode)); simpleUI(); preview(); depHide(); $('planBack').focus(); }
 function depBind(){ const sr=$('sceneryRow'); if(sr)$('setHidden').appendChild(sr);
   $('depRows').addEventListener('click',e=>{ const b=e.target.closest('.row'); if(!b||b.disabled)return; depSel=+b.dataset.i; depBoard(depSel); });
-  $('depRows').addEventListener('mouseover',e=>{ const b=e.target.closest('.row'); if(!b||b.disabled||+b.dataset.i===depSel)return; depSel=+b.dataset.i; depRender(depSel); });
+  $('depRows').addEventListener('mouseover',e=>{ const b=e.target.closest('.row'); if(!b||b.disabled||+b.dataset.i===depSel)return; const o=depSel; depSel=+b.dataset.i; depRender([o,depSel]); });
   $('planBack').onclick=depShow; setBind();
   window.addEventListener('keydown',e=>{ if(state!=='menu'||$('kidMap').style.display==='flex'||$('report').style.display==='grid')return;
     if(document.body.classList.contains('dep')){ if($('setPanel').classList.contains('open')){ setKey(e); return; }
@@ -775,7 +776,7 @@ function setRender(){ const P=$('setPanel'); P.className='open tab'+SD.tab;
     return `<div class="srow${i===SD.row?' on':''}" data-i="${i}"><div class="n">${esc(r.n)}</div>${ctl}</div>`; }).join('');
   const r=rows[SD.row]; $('setHelp').innerHTML=r?`<b>${esc(r.n)}:</b> ${r.h}`:''; }
 function setStep(k,d){ const r=SET.find(x=>x.k===k); if(!r||(r.o&&r.o.length<2))return; if(r.bar){ SD.d[k]=clamp(SD.d[k]+d*10,0,100); } else { const i=r.o.findIndex(o=>o[0]===SD.d[k]); SD.d[k]=r.o[(i+d+r.o.length)%r.o.length][0]; } setRender(); }
-function setOpen(){ SD.d=setVals(); SD.tab=0; SD.row=0; $('dep').classList.add('set'); $('board').style.display='none'; todRender($('todSet'),false); setRender(); const b=$('setTabs').children[0]; b&&b.focus(); }
+function setOpen(){ dep3dOn(false); SD.d=setVals(); SD.tab=0; SD.row=0; $('dep').classList.add('set'); $('board').style.display='none'; todRender($('todSet'),false); setRender(); const b=$('setTabs').children[0]; b&&b.focus(); }
 function setApply(){ const d=SD.d; let wx=opt.wx!==d.wx; opt.wx=d.wx; opt.start=d.start; opt.realStick=d.realStick; opt.lmLabels=d.lmLabels; lmLabelsOn=d.lmLabels; opt.vol=d.vol; if(AU.master)AU.master.gain.value=0.6*d.vol/100;
   if(!!opt.fullCockpit!==d.fullCockpit){ opt.fullCockpit=d.fullCockpit; try{cockpitSimplify();}catch(e){} }
   $('start').value=opt.start; $('wx').value=opt.wx; if(wx)fillRwys(true);
