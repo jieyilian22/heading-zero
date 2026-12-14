@@ -23,3 +23,8 @@ Heading Zero is open source under the GNU General Public License, version 2 or l
   standard low-precision formulas (Astronomical Almanac).
 - Title screen Earth: day, night and cloud textures by Solar System Scope (https://www.solarsystemscope.com/textures/, CC BY 4.0),
   as resized in the three.js examples.
+
+## In-flight cockpit hardware (Explore controls)
+- Gear lever, flap lever, thrust levers, side stick and pushbutton cap in `ui/hw/` were modelled and rendered for Heading Zero in Blender 4.2 (GPL; renders are our own work).
+- Studio lighting for those renders: "Studio Small 09" HDRI by Poly Haven, CC0.
+- Panel lettering: B612 typeface by Airbus / Intactile Design, SIL Open Font License 1.1.

@@ -335,7 +335,8 @@ body.simple:not(.showadv) .row{grid-template-columns:1fr}
 .todp button[aria-pressed=true]{border-color:var(--c);background:rgba(0,180,255,.15)}
 .todx{margin-top:7px;font-size:13px}.todx a{color:var(--c)}.todSl{display:flex;gap:10px;align-items:center;margin-top:6px}.todSl[hidden]{display:none}.todSl input{flex:1;min-width:0}.todSl span{white-space:nowrap;font-size:13px}
 .todBox.kid .todp button b{font-size:16px}.todBox.kid .todp button i{font-size:22px}.todBox.kid{margin-bottom:6px}
-#todFly{position:absolute;top:56px;right:10px;width:min(440px,94vw);background:rgba(10,13,16,.96);border:1px solid var(--line);border-radius:10px;padding:10px;display:none;pointer-events:auto;z-index:20}#todFly.open{display:block}
+#todFly{position:absolute;top:56px;right:256px;width:min(440px,94vw);background:rgba(10,13,16,.96);border:1px solid var(--line);border-radius:10px;padding:10px;display:none;pointer-events:auto;z-index:20}#todFly.open{display:block}
+@media(max-width:820px){#todFly{right:10px;top:300px}}
 #todFly .tt{font-size:12px;color:var(--dim);margin-bottom:6px}
 #kidsUI{display:none}body.kids #kidsUI{display:block}body.kids .normalUI{display:none!important}
 .kbig{display:block;width:100%;font-size:20px;font-weight:600;padding:14px;border-radius:14px;border:2px solid var(--c);background:rgba(0,180,255,.12);color:#fff;cursor:pointer;margin:10px 0}
@@ -350,25 +351,48 @@ body.simple:not(.showadv) .row{grid-template-columns:1fr}
 .kdot.from{background:#1fae4b;width:26px;height:26px;margin:-13px 0 0 -13px}.kdot.to{background:#ff5d5d;width:26px;height:26px;margin:-13px 0 0 -13px}
 .kdot span{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;font-size:13px;background:rgba(0,0,0,.7);padding:1px 5px;border-radius:4px;display:none;color:#fff}.kdot:hover span,.kdot.from span,.kdot.to span{display:block}
 #kidPad{position:absolute;inset:0;pointer-events:none;display:none}body.kidsfly #kidPad{display:block}
-#kidPad button{pointer-events:auto;position:absolute;border-radius:50%;border:3px solid rgba(255,255,255,.8);color:#fff;font-weight:700;cursor:pointer;touch-action:none;user-select:none;box-shadow:0 4px 0 rgba(0,0,0,.35)}
-#kidPad button:active,#kidPad button.on{transform:translateY(3px);box-shadow:none}
-#kGo{left:50%;bottom:110px;transform:translateX(-50%);width:150px;height:150px;font-size:40px;background:#1fae4b}#kGo:active{transform:translateX(-50%) translateY(3px)}
-.karrow{width:84px;height:84px;font-size:36px;background:#2b7fd6}
-#kidPad #kFast,#kidPad #kSlow{border-radius:16px;width:110px;height:58px;font-size:17px;bottom:300px;display:none}#kidPad #kFast{right:30px;background:#1fae4b}#kidPad #kSlow{right:150px;background:#c2671f}
-#kSpd{position:absolute;right:30px;bottom:366px;width:230px;text-align:center;color:#fff;font-weight:800;font-size:18px;text-shadow:0 1px 3px #000;display:none}
-body.kidfly2 #kidPad #kFast,body.kidfly2 #kidPad #kSlow,body.kidfly2 #kSpd{display:block}
-#kidPad #kTime{right:30px;bottom:300px;width:230px;height:58px;border-radius:16px;font-size:19px;background:#2a7de1;display:none}#kidPad #kTime.on{background:#1fae4b}body.kidland #kidPad #kTime{display:block}
-#kUp{right:118px;bottom:206px}#kDown{right:118px;bottom:30px}#kLeft{right:206px;bottom:118px}#kRight{right:30px;bottom:118px}
-#kLand{left:30px;bottom:30px;width:120px;height:120px;font-size:24px;background:#e0702a}#kWheels{left:30px;bottom:170px;width:96px;height:96px;font-size:17px;background:#7d5bd6}#kFlaps{left:140px;bottom:170px;width:96px;height:96px;font-size:17px;background:#c94f9b}
-#kCam{left:30px;top:76px;width:72px;height:72px;font-size:14px;background:#445}
-#kidPad .glow{animation:kglow 1s infinite}@keyframes kglow{0%,100%{box-shadow:0 0 0 0 rgba(255,255,140,.9)}50%{box-shadow:0 0 0 18px rgba(255,255,140,0)}}
-#kidSay{position:absolute;left:50%;top:70px;transform:translateX(-50%);font-size:26px;font-weight:700;color:#fff;background:rgba(10,30,60,.8);border:3px solid #ffd23f;border-radius:18px;padding:12px 22px;max-width:80vw;text-align:center}
+/* Explore controls: real A320 hardware rendered in Blender (ui/hw/*.webp), Airbus pushbuttons, side stick */
+#kidPad button{pointer-events:auto;cursor:pointer;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent;font-family:"B612",sans-serif}
+.hwp{position:absolute;left:14px;bottom:14px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
+#kHw{display:flex;align-items:flex-end;gap:2px}
+.hw{position:relative;background:none;border:0;padding:0;pointer-events:auto;filter:drop-shadow(0 10px 14px rgba(0,0,0,.55)) drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.hw img{display:block;height:min(176px,22vh);width:auto;pointer-events:none;transition:filter .2s}
+button.hw:hover img{filter:brightness(1.12)}button.hw:active img{transform:translateY(1px)}
+#kThrW{pointer-events:none}#kGo{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;background:none;color:transparent}
+#kPbs{display:flex;gap:8px;padding:9px 12px 8px;border-radius:9px;pointer-events:auto;background:linear-gradient(170deg,#6b7480,#565f6b 55%,#4c545f);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),inset 0 -2px 3px rgba(0,0,0,.35),0 10px 18px rgba(0,0,0,.5)}
+.pbw{display:flex;flex-direction:column;align-items:center;gap:4px}.pbw i{font:700 10px "B612",sans-serif;font-style:normal;color:#eceae2;letter-spacing:.06em;text-shadow:0 1px 0 rgba(0,0,0,.4)}
+.pb{width:58px;height:58px;border:0;border-radius:5px;padding:0;display:grid;grid-template-rows:1fr 1fr;background:url(ui/hw/button.webp) center/150% no-repeat,#0b0c0d;box-shadow:0 3px 0 #23282e,0 5px 8px rgba(0,0,0,.5)}
+.pb:active{transform:translateY(2px);box-shadow:0 1px 0 #23282e,0 2px 4px rgba(0,0,0,.5)}
+.pb b,.pb u{display:grid;place-items:center;font:700 11px "B612",sans-serif;text-decoration:none;letter-spacing:.04em}
+.pb b{color:#c9ccd0;opacity:.85}.pb u{color:#2a2f33}
+.pb.on u,.pb.lit u{color:#5ff08a;text-shadow:0 0 6px rgba(95,240,138,.9),0 0 14px rgba(95,240,138,.5)}
+.pb.cy u{color:#4fd3ff;text-shadow:0 0 6px rgba(79,211,255,.9),0 0 14px rgba(79,211,255,.5)}
+#kTimeW{display:none}body.kidland #kTimeW{display:flex}
+#kStick{position:absolute;right:14px;bottom:24px;width:min(228px,28vh);aspect-ratio:278/269;pointer-events:none;filter:drop-shadow(0 12px 16px rgba(0,0,0,.55))}
+#kStickImg{width:100%;height:100%;display:block}
+.karrow{position:absolute;background:none;border:0;padding:0;pointer-events:auto}
+.karrow i{position:absolute;font:700 10px "B612",sans-serif;font-style:normal;color:rgba(236,234,226,.75);letter-spacing:.06em;white-space:nowrap;text-shadow:0 1px 2px #000}
+#kUp{left:25%;right:25%;top:0;height:34%}#kUp i{left:50%;top:-14px;transform:translateX(-50%)}
+#kDown{left:25%;right:25%;top:56%;height:34%}#kDown i{left:50%;bottom:-24px;transform:translateX(-50%)}
+#kLeft{left:0;width:30%;top:20%;height:55%}#kLeft i{left:-4px;top:45%}
+#kRight{right:0;width:30%;top:20%;height:55%}#kRight i{right:-4px;top:45%}
+#kFcu{position:absolute;right:18px;bottom:calc(min(228px,28vh) + 44px);display:none;align-items:center;gap:6px;padding:7px 9px;border-radius:8px;pointer-events:auto;background:linear-gradient(170deg,#6b7480,#565f6b 55%,#4c545f);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 10px 18px rgba(0,0,0,.5)}
+#kFcu span{font:700 10px "B612",sans-serif;color:#eceae2;letter-spacing:.06em}
+#kSpd{min-width:132px;padding:5px 8px;border-radius:3px;background:#0a0c0b;box-shadow:inset 0 2px 5px #000;font:700 17px "B612 Mono",monospace;color:#f2f5f0;text-align:center;text-shadow:0 0 6px rgba(240,250,235,.45)}
+.fk{width:38px;height:38px;border-radius:50%;border:0;font:700 20px "B612",sans-serif;color:#d7dadd;background:radial-gradient(circle at 40% 32%,#4a4f55,#1b1e22 70%);box-shadow:0 3px 0 #15181b,0 4px 8px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.15)}.fk:active{transform:translateY(2px);box-shadow:0 1px 0 #15181b}
+body.kidfly2 #kFcu{display:flex}
+#kidPad .glow{animation:hwglow 1.3s ease-in-out infinite}#kidPad .karrow.glow{animation:none}#kidPad .karrow.glow i{color:#4fd3ff;animation:hwtxt 1.3s ease-in-out infinite}
+#kidPad #kGo.glow{animation:none}#kThrW:has(#kGo.glow){animation:hwglow 1.3s ease-in-out infinite}
+@keyframes hwglow{0%,100%{filter:drop-shadow(0 10px 14px rgba(0,0,0,.55)) drop-shadow(0 0 0 rgba(79,211,255,0))}50%{filter:drop-shadow(0 10px 14px rgba(0,0,0,.55)) drop-shadow(0 0 12px rgba(79,211,255,.85))}}
+@keyframes hwtxt{50%{text-shadow:0 0 8px #4fd3ff}}
+#kidSay{position:absolute;left:50%;top:64px;transform:translateX(-50%);max-width:min(640px,80vw);padding:9px 16px 9px 14px;font:700 16px/1.35 "B612",sans-serif;color:#eef2f4;text-align:left;background:linear-gradient(180deg,rgba(12,16,20,.9),rgba(6,9,12,.86));border:1px solid rgba(255,255,255,.12);border-left:3px solid #4fd3ff;border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(6px)}
+@media(max-width:820px){.hw img{height:120px}.pb{width:48px;height:48px}.pb b,.pb u{font-size:9px}#kStick{width:180px}#kFcu{bottom:200px}#kSpd{min-width:96px;font-size:14px}#kidSay{font-size:14px;top:58px}}
 body.kidsfly #rateBox,body.kidsfly #bSkip,body.kidsfly #status,body.kidsfly #minis,body.kidsfly #helper,body.kidsfly #bFlow,body.kidsfly #bHelp,body.kidsfly #warnbar{display:none!important}
 #kidStars{font-size:64px;letter-spacing:8px;color:#ffd23f;text-align:center}
 body.tut #helper{display:none!important}
 #toast{position:absolute;top:56px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.85);border:1px solid var(--line);border-radius:6px;padding:8px 14px;font-size:14px;opacity:0;transition:opacity .3s;white-space:nowrap}
-#navGuide{position:absolute;left:50%;top:58px;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:rgba(8,14,20,.82);border:1px solid var(--c);border-radius:12px;padding:6px 16px 6px 8px;pointer-events:none}
-#navArr{width:44px;height:44px;display:grid;place-items:center;font-size:30px;color:#ffd23f;transition:transform .25s linear}#navArr{rotate:-90deg}
+#navGuide{position:absolute;left:50%;top:58px;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:linear-gradient(180deg,rgba(12,16,20,.9),rgba(6,9,12,.86));border:1px solid rgba(255,255,255,.12);border-left:3px solid #ff5ce1;border-radius:4px;padding:6px 16px 6px 8px;pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(6px)}
+#navArr{width:44px;height:44px;display:grid;place-items:center;font-size:30px;color:#ff5ce1;text-shadow:0 0 8px rgba(255,92,225,.6);transition:transform .25s linear}#navArr{rotate:-90deg}
 #navTxt b{display:block;font-size:15px}#navTxt span{font-size:13px;color:var(--dim)}
 #miniMap{position:absolute;right:10px;top:58px;width:200px;height:200px;border:2px solid rgba(255,255,255,.7);border-radius:12px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 body.kidsfly #miniMap{width:230px;height:230px}
@@ -499,7 +523,14 @@ body:not(.cockpitview) #bSimple{display:none!important}
 <div id="hudGlass" aria-hidden="true"></div><canvas id="hudc" aria-hidden="true"></canvas>
 <div id="hud">
   <div id="lmLayer"></div><div id="tut"></div>
-  <div id="kidPad"><div id="kidSay"></div><button id="kGo">GO</button><button class="karrow" id="kUp">▲</button><button class="karrow" id="kDown">▼</button><button class="karrow" id="kLeft">◀</button><button class="karrow" id="kRight">▶</button><button id="kLand">LAND</button><button id="kFast">FASTER</button><button id="kSlow">SLOWER</button><button id="kTime">⏩ Fast forward</button><div id="kSpd"></div><button id="kWheels">WHEELS</button><button id="kFlaps">FLAPS</button><button id="kCam">CAMERA</button></div><div id="lmFact"></div>
+  <div id="kidPad"><div id="kidSay"></div>
+   <div id="kPed" class="hwp">
+    <div id="kPbs"><div class="pbw"><i>APPR</i><button id="kLand" class="pb"><b>LAND</b><u>ARM</u></button></div><div class="pbw"><i>VIEW</i><button id="kCam" class="pb"><b>CAM</b><u>CKPT</u></button></div><div class="pbw" id="kTimeW"><i>SIM RATE</i><button id="kTime" class="pb"><b>FAST</b><u>×1</u></button></div></div>
+    <div id="kHw"><button id="kWheels" class="hw" title="Landing gear (G)"><img id="kGearImg" src="ui/hw/gear_down.webp" alt="Landing gear lever"></button><button id="kFlaps" class="hw" title="Flaps (F / V)"><img id="kFlapImg" src="ui/hw/flaps_1.webp" alt="Flap lever"></button><div id="kThrW" class="hw"><img id="kThrImg" src="ui/hw/thrust_idle.webp" alt="Thrust levers"><button id="kGo" title="Takeoff thrust (Space)">TOGA</button></div></div>
+   </div>
+   <div id="kFcu"><span>SPD</span><button id="kSlow" class="fk">−</button><div id="kSpd"></div><button id="kFast" class="fk">+</button></div>
+   <div id="kStick"><img id="kStickImg" src="ui/hw/stick_n.webp" alt="Side stick"><button class="karrow" id="kUp" title="Nose up (↑)"><i>NOSE UP</i></button><button class="karrow" id="kDown" title="Nose down (↓)"><i>NOSE DN</i></button><button class="karrow" id="kLeft" title="Bank left (←)"><i>L</i></button><button class="karrow" id="kRight" title="Bank right (→)"><i>R</i></button></div>
+  </div><div id="lmFact"></div>
   <div id="flyPad"><div class="fpg"><span id="pwrGauge">Power IDLE</span><button id="fpPwrUp">POWER ▲</button><button id="fpPwrDn">POWER ▼</button></div><div class="fpg"><span id="gearGauge">Wheels down</span><button id="fpGear">GEAR</button></div><div class="fpg"><span id="flapGauge">Flaps 1</span><button id="fpFlapDn">FLAPS +</button><button id="fpFlapUp">FLAPS −</button></div><div class="fpg"><button id="fpAP">AUTOPILOT</button><button id="fpBrk">BRAKES</button></div><div class="fpstick"><button id="fpUp" title="Nose up">▲</button><button id="fpLeft" title="Bank left">◀</button><button id="fpRight" title="Bank right">▶</button><button id="fpDown" title="Nose down">▼</button></div></div><div id="spotRing"></div>
   <div id="status"></div><div id="navGuide"><div id="navArr">➤</div><div id="navTxt"></div></div><canvas id="miniMap" width="240" height="240"></canvas>
   <div id="todFly"><div class="tt">Time of day here</div><div class="todBox" id="todFlyBox"></div></div><div id="topbar"><span id="rateBox" title="Drag or scroll to change sim speed"><span class="rl">Speed</span><input id="rateSl" type="range" min="0" max="6" step="0.05" value="0" aria-label="Sim speed"><span id="rateVal">×1</span></span><button id="bSkip" style="display:none">Skip to descent ⏭</button><button id="bSimple" style="display:none">Show all switches</button><button id="bFF" style="display:none">⏩ Skip</button><button id="bTime" title="Change the time of day">🕑 Time</button><button id="bReset" title="Start this flight again">↺ Reset</button><button id="bView">View: Cockpit</button><button id="bFlow">Checklist</button><button id="bHelp">Controls</button><button id="bPause">Pause</button><button id="bMenu">Menu</button></div>
@@ -543,21 +574,21 @@ body:not(.cockpitview) #bSimple{display:none!important}
   <div class="btns"><button class="pri" onclick="document.getElementById('help').style.display='none'">Close</button></div>
 </div></div>
 <script>window.FS={};</script>
-<script src="lib/three.min.js?v=20261214d"></script>
-<script src="title3d.js?v=20261214d"></script>
+<script src="lib/three.min.js?v=20261214e"></script>
+<script src="title3d.js?v=20261214e"></script>
 <link rel="stylesheet" href="cesium/Widgets/widgets.css">
 <script>window.CESIUM_BASE_URL="cesium/";</script>
-<script src="cesium/Cesium.js?v=20261214d"></script>
-<script src="airports.js?v=20261214d"></script><script src="tod.js?v=20261214d"></script>
-<script src="terrain.js?v=20261214d"></script>
-<script src="sim.js?v=20261214d"></script>
-<script src="displays.js?v=20261214d"></script>
-<script src="mcdu.js?v=20261214d"></script>
-<script src="cockpit.js?v=20261214d"></script>
-<script src="landmarks.js?v=20261214d"></script><script src="suburb.js?v=20261214d"></script>
-<script src="fgplane.js?v=20261214d"></script>
-<script src="cesiumworld.js?v=20261214d"></script><script src="world.js?v=20261214d"></script><script src="gauges.js?v=20261214d"></script>
-<script src="learn.js?v=20261214d"></script>
-<script src="nav.js?v=20261214d"></script><script src="main.js?v=20261214d"></script>
+<script src="cesium/Cesium.js?v=20261214e"></script>
+<script src="airports.js?v=20261214e"></script><script src="tod.js?v=20261214e"></script>
+<script src="terrain.js?v=20261214e"></script>
+<script src="sim.js?v=20261214e"></script>
+<script src="displays.js?v=20261214e"></script>
+<script src="mcdu.js?v=20261214e"></script>
+<script src="cockpit.js?v=20261214e"></script>
+<script src="landmarks.js?v=20261214e"></script><script src="suburb.js?v=20261214e"></script>
+<script src="fgplane.js?v=20261214e"></script>
+<script src="cesiumworld.js?v=20261214e"></script><script src="world.js?v=20261214e"></script><script src="gauges.js?v=20261214e"></script>
+<script src="learn.js?v=20261214e"></script>
+<script src="nav.js?v=20261214e"></script><script src="main.js?v=20261214e"></script>
 </body>
 </html>
