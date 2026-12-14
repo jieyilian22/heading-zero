@@ -689,6 +689,74 @@ function depBind(){ const sr=$('sceneryRow'); if(sr)$('setBody').appendChild(sr)
     if(e.code==='Escape'&&!(e.target&&e.target.tagName==='SELECT')){ e.preventDefault(); depShow(); } });
   setInterval(()=>{ if(document.body.classList.contains('dep')&&state==='menu')depRender(); },20000); }
 
+/* ---------------- route map (Explore city pick and Free Flight From/To) ---------------- */
+const RM={open:false,mode:'route',z:1,tx:0,ty:0,sel:null,hover:null,lmN:null,back:null};
+const RMW=2048,RMH=1024;
+function rmLm(ic){ if(!RM.lmN){ RM.lmN={}; const L=(FS.landmarks&&FS.landmarks.list)||[]; for(const a of AIRPORTS){ let n=0; for(const l of L){ if(Math.abs(l.lat-a.lat)<0.6&&Math.abs(l.lon-a.lon)<0.8&&dist(a.lat,a.lon,l.lat,l.lon)<40000)n++; } RM.lmN[a.icao]=n; } } return RM.lmN[ic]||0; }
+function rmApts(){ return RM.mode==='explore'?KAPT():AIRPORTS.filter(a=>sim.APT[a.icao]); }
+function rmXY(lat,lon){ return [(lon+180)/360*RMW,(90-lat)/180*RMH]; }
+function rmZmin(){ const vp=$('rmVp'); return Math.max(vp.clientHeight/(RMH*138/180),vp.clientWidth/(RMW*1.6)); }
+function rmClamp(){ const vp=$('rmVp'), z=RM.z, W2=RMW*z; RM.tx=((RM.tx%W2)-W2)%W2; if(RM.tx>0)RM.tx-=W2;
+  const top=-(90-82)/180*RMH*z, bot=-(90+56)/180*RMH*z+vp.clientHeight; RM.ty=Math.min(top,Math.max(bot,RM.ty)); if(bot>top)RM.ty=(top+bot)/2; }
+function rmZoomAt(nz,cx,cy){ const zmin=rmZmin(); nz=clamp(nz,zmin,zmin*5); const k=nz/RM.z; RM.tx=cx-(cx-RM.tx)*k; RM.ty=cy-(cy-RM.ty)*k; RM.z=nz; rmClamp(); $('rmZoom').value=Math.round(Math.log(RM.z/zmin)/Math.log(5)*100); rmDraw(); }
+function rmCenter(lat,lon){ const vp=$('rmVp'); const [x,y]=rmXY(lat,lon); RM.tx=vp.clientWidth/2-x*RM.z; RM.ty=vp.clientHeight/2-y*RM.z; rmClamp(); }
+function rmScreen(lat,lon){ const [x,y]=rmXY(lat,lon); const vp=$('rmVp'), W2=RMW*RM.z; let sx=RM.tx+x*RM.z; while(sx<-40)sx+=W2; while(sx>vp.clientWidth+40+W2)sx-=W2; return [sx,RM.ty+y*RM.z]; }
+function rmGC(a,b,n){ const R=Math.PI/180, v=(la,lo)=>[Math.cos(la*R)*Math.cos(lo*R),Math.cos(la*R)*Math.sin(lo*R),Math.sin(la*R)];
+  const p=v(a.lat,a.lon), q=v(b.lat,b.lon); const d=Math.acos(clamp(p[0]*q[0]+p[1]*q[1]+p[2]*q[2],-1,1)); const out=[]; let prev=null;
+  for(let i=0;i<=n;i++){ const t=i/n; let A=1-t,B=t; if(d>1e-6){ A=Math.sin((1-t)*d)/Math.sin(d); B=Math.sin(t*d)/Math.sin(d); }
+    const x=A*p[0]+B*q[0], y=A*p[1]+B*q[1], z=A*p[2]+B*q[2]; let lon=Math.atan2(y,x)/R; const lat=Math.atan2(z,Math.hypot(x,y))/R;
+    if(prev!=null){ while(lon-prev>180)lon-=360; while(lon-prev<-180)lon+=360; } prev=lon; out.push([lat,lon]); } return out; }
+function rmDraw(){ if(!RM.open)return; const vp=$('rmVp'), z=RM.z, W2=RMW*z, w=vp.clientWidth;
+  $('rmWorld').style.transform=`translate(${RM.tx}px,${RM.ty}px) scale(${z})`;
+  const zl=Math.log(z/rmZmin())/Math.log(5); let h='', lb=''; const boxes=[];
+  const list=rmApts().map(a=>{ const lm=rmLm(a.icao)>=3; const cls=a.icao===opt.from?'from':RM.mode==='route'&&a.icao===opt.to?'to':lm?'lmk':''; return {a,lm,cls,pr:cls==='from'||cls==='to'?0:lm?1:2}; }).sort((p,q)=>p.pr-q.pr);
+  for(const {a,lm,cls,pr} of list){ const [x,y]=rmXY(a.lat,a.lon); for(let k=-1;k<=1;k++){ const sx=RM.tx+(x+k*RMW)*z, sy=RM.ty+y*z; if(sx<-30||sx>w+30)continue;
+      h=`<button class="pin ${cls}" style="left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px" data-ic="${a.icao}" aria-label="${esc(cityName(a.icao))} ${a.icao}"></button>`+h;
+      if(pr===0||(pr===1&&zl>0.2)||zl>0.55){ const nm=cityName(a.icao), bw=nm.length*6.6+46, bx=sx+8, by=sy-8;
+        if(pr===0||!boxes.some(b=>bx<b[0]+b[2]&&bx+bw>b[0]&&by<b[1]+16&&by+16>b[1])){ boxes.push([bx,by,bw]); lb+=`<div class="lbl" style="left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px">${esc(nm)}<i>${a.icao}</i></div>`; } } } }
+  h+=lb;
+  $('rmPins').innerHTML=h;
+  let sv=''; if(RM.mode==='route'&&opt.from!==opt.to&&sim.APT[opt.from]&&sim.APT[opt.to]){ const A=AIRPORTS.find(x=>x.icao===opt.from), B=AIRPORTS.find(x=>x.icao===opt.to);
+    const pts=rmGC(A,B,72).map(([la,lo])=>[RM.tx+(lo+180)/360*W2,RM.ty+(90-la)/180*RMH*z]); for(let k=-1;k<=1;k++){ const off=k*W2; sv+=`<path d="M${pts.map(p=>(p[0]+off).toFixed(1)+','+p[1].toFixed(1)).join(' L')}" fill="none" stroke="#ffd166" stroke-width="2.6" stroke-dasharray="7 6"/>`; } }
+  $('rmSvg').innerHTML=sv; rmCardPos(); rmSummary(); }
+function rmSummary(){ const r=$('rmRoute'); if(RM.mode==='explore'){ r.textContent='EXPLORE '+cityName(opt.from).toUpperCase()+'  '+opt.from; return; }
+  if(opt.from===opt.to){ r.textContent='FROM '+opt.from+'  ·  PICK A DESTINATION'; return; }
+  const A=sim.APT[opt.from], B=sim.APT[opt.to]; const nm=A&&B?Math.round(dist(A.lat,A.lon,B.lat,B.lon)/1852):0; r.textContent=opt.from+' → '+opt.to+'  ·  '+nm.toLocaleString('en-AU')+' NM'; }
+function rmCard(ic){ const a=AIRPORTS.find(x=>x.icao===ic), c=$('rmCard'); if(!a){ c.classList.remove('show'); RM.sel=null; return; } RM.sel=ic;
+  const n=rmLm(ic), T=FS.tod; let lt=''; try{ lt=T.fmt(W.time.ms,T.place(T.nearest(a.lat,a.lon))); }catch(e){}
+  const rw=(sim.APT[ic]&&sim.APT[ic].ends||[]).map(e=>e.id); const pairs=[]; for(const id of rw){ if(!pairs.some(p=>p.includes(id)))pairs.push(id); }
+  const btns=RM.mode==='explore'?`<button class="pri" data-act="exp">Explore here</button>`:`<button class="pri" data-act="from">Fly from here</button><button data-act="to" ${ic===opt.from?'disabled':''}>Fly to here</button>`;
+  c.innerHTML=`<div class="h"><b>${esc(cityName(ic))}</b><span>${ic}${a.iata?' / '+esc(a.iata):''}</span></div><p>${n?n+' landmark'+(n>1?'s':'')+' nearby':'Airport'}</p><div class="m">RWY ${esc(rw.slice(0,6).join(' · '))}${lt?'<br>LOCAL '+esc(lt.toUpperCase()):''}</div><div class="bt">${btns}</div>`;
+  c.classList.add('show'); rmCardPos(); }
+function rmCardPos(){ const c=$('rmCard'); if(!RM.sel||!c.classList.contains('show'))return; const a=AIRPORTS.find(x=>x.icao===RM.sel); const vp=$('rmVp'); let [sx,sy]=rmScreen(a.lat,a.lon);
+  let x=sx+18, y=sy-c.offsetHeight-14; if(x+c.offsetWidth>vp.clientWidth-64)x=sx-c.offsetWidth-18; if(y<8)y=sy+18; c.style.left=Math.max(8,x)+'px'; c.style.top=Math.min(vp.clientHeight-c.offsetHeight-8,y)+'px'; }
+function rmOpen(mode){ RM.mode=mode; RM.back={from:opt.from,to:opt.to,kidFree:opt.kidFree}; RM.open=true; $('rmap').classList.add('open'); $('rmLegRoute').style.display=mode==='route'?'':'none';
+  $('rmMsg').textContent=mode==='explore'?'PICK THE CITY YOU WANT TO EXPLORE':'PICK WHERE YOU FLY FROM AND TO';
+  try{ $('rmClock').textContent='UTC '+new Date(W.time.ms).toISOString().slice(11,16); }catch(e){}
+  RM.z=rmZmin()*1.6; const A=sim.APT[opt.from]; if(A)rmCenter(A.lat,A.lon); $('rmCard').classList.remove('show'); RM.sel=null; rmZoomAt(RM.z,0,0); $('rmDone').focus(); }
+function rmClose(ok){ RM.open=false; $('rmap').classList.remove('open'); $('rmCard').classList.remove('show');
+  if(!ok&&RM.back){ opt.from=RM.back.from; opt.to=RM.back.to; opt.kidFree=RM.back.kidFree; }
+  if(RM.mode==='explore'){ opt.kidFree=true; opt.to=opt.from; opt.depRwy=null; opt.arrRwy=null; fillRwys(); kidTripUI(); preview(); }
+  else { if(ok&&opt.to===opt.from){ opt.to=opt.from==='YMML'?'YSSY':'YMML'; } $('from').value=opt.from; $('to').value=opt.to; opt.depRwy=null; opt.arrRwy=null; fillRwys(); preview(); }
+  $(RM.mode==='explore'?'kidMapBtn':'mapBtn').focus(); }
+function rmAct(act){ const ic=RM.sel; if(!ic)return;
+  if(act==='exp'){ opt.from=ic; opt.to=ic; rmDraw(); rmClose(true); return; }
+  if(act==='from'){ opt.from=ic; if(opt.to===ic)opt.to=opt.from; }
+  if(act==='to'&&ic!==opt.from)opt.to=ic; $('rmCard').classList.remove('show'); RM.sel=null; rmDraw(); }
+function rmBind(){ const vp=$('rmVp'); let drag=null, moved=0;
+  vp.addEventListener('pointerdown',e=>{ if(e.target.closest('.card,.zm'))return; drag={x:e.clientX,y:e.clientY,tx:RM.tx,ty:RM.ty}; moved=0; vp.setPointerCapture(e.pointerId); vp.classList.add('drag'); });
+  vp.addEventListener('pointermove',e=>{ if(drag){ const dx=e.clientX-drag.x, dy=e.clientY-drag.y; moved=Math.max(moved,Math.abs(dx)+Math.abs(dy)); if(moved>4){ RM.tx=drag.tx+dx; RM.ty=drag.ty+dy; rmClamp(); rmDraw(); } return; }
+    const p=e.target.closest('.pin'); if(p&&matchMedia('(hover:hover)').matches&&p.dataset.ic!==RM.sel)rmCard(p.dataset.ic); });
+  vp.addEventListener('pointerup',e=>{ vp.classList.remove('drag'); const d=drag; drag=null; if(!d||moved>4)return; const el=document.elementFromPoint(e.clientX,e.clientY); const p=el&&el.closest('.pin'); if(p){ rmCard(p.dataset.ic); } else if(!(el&&el.closest('.card,.zm'))){ $('rmCard').classList.remove('show'); RM.sel=null; } });
+  vp.addEventListener('wheel',e=>{ e.preventDefault(); const r=vp.getBoundingClientRect(); rmZoomAt(RM.z*Math.exp(-e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top); },{passive:false});
+  $('rmZoom').oninput=()=>{ const zmin=rmZmin(); rmZoomAt(zmin*Math.pow(5,$('rmZoom').value/100),vp.clientWidth/2,vp.clientHeight/2); };
+  $('rmIn').onclick=()=>rmZoomAt(RM.z*1.4,vp.clientWidth/2,vp.clientHeight/2); $('rmOut').onclick=()=>rmZoomAt(RM.z/1.4,vp.clientWidth/2,vp.clientHeight/2);
+  $('rmCard').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b)rmAct(b.dataset.act); });
+  $('rmBack').onclick=()=>rmClose(false); $('rmDone').onclick=()=>rmClose(true);
+  $('mapBtn').onclick=()=>rmOpen('route'); $('kidMapBtn').onclick=()=>rmOpen('explore');
+  window.addEventListener('keydown',e=>{ if(!RM.open)return; if(e.code==='Escape'){ e.preventDefault(); e.stopImmediatePropagation(); if(RM.sel){ $('rmCard').classList.remove('show'); RM.sel=null; } else rmClose(false); } },true);
+  window.addEventListener('resize',()=>{ if(RM.open){ rmZoomAt(RM.z,0,0); } }); }
+
 /* ---------------- boot ---------------- */
 function boot(){
   if(!window.THREE){ $('loading').textContent='Could not load the 3D library. Check your connection and reload.'; return; }
@@ -697,7 +765,7 @@ function boot(){
   buildMenu(); preview();
   cockpitRoot=FS.cockpit.build(); W.aircraft.add(cockpitRoot); cockpitRoot.position.set(0,1.0,-14.8);
   $('loading').style.display='none';
-  kidBind(); flyPadBind(); $('tutBtn').onclick=()=>TUT.startLesson(0); depBind(); depShow();
+  kidBind(); flyPadBind(); $('tutBtn').onclick=()=>TUT.startLesson(0); depBind(); rmBind(); depShow();
   requestAnimationFrame(frame);
 }
 FS.dbg={opt,startFlight,setView,fillRwys,simpleUI,TUT,kidLand,kidGo,LG,get state(){return state;},get view(){return view;}};
