@@ -671,10 +671,16 @@ function hudDraw(){ const c=$('hudc'); if(view!=='hud'||!(state==='flight'||stat
   g.textAlign='left'; const f=S.fms, wp=f.route&&f.route[f.leg], togo=d.togo||0; let eta='';
   try{ const ms=W.time.ms+(d.gs>40?togo/d.gs*3600e3:0), T2=FS.tod, p=T2.place(T2.nearest(f.to.lat,f.to.lon)); eta=T2.fmt(ms,p).toUpperCase(); }catch(e){}
   const lines=[(f.from?f.from.icao:'')+' → '+(f.to?f.to.icao:''),wp?'NEXT '+wp.id+'  '+Math.round(dist(S.lat,S.lon,wp.lat,wp.lon)/1852)+' NM':'',d.gs>40&&eta?'ETA '+eta+' · '+Math.round(togo)+' NM':Math.round(togo)+' NM TO GO'].filter(Boolean);
-  lines.forEach((t,i)=>g.fillText(t,22,H2*.16+i*22));
+  lines.forEach((t,i)=>g.fillText(t,22,H2*.16+i*22)); const brk=(x,y,w,h)=>{ const k=10; g.globalAlpha=.6; g.beginPath(); g.moveTo(x,y+k); g.lineTo(x,y); g.lineTo(x+k,y); g.moveTo(x+w-k,y+h); g.lineTo(x+w,y+h); g.lineTo(x+w,y+h-k); g.stroke(); g.globalAlpha=1; };
+  brk(12,H2*.16-16,250,lines.length*22+10); brk(12,H2-166,250,4*22+10);
   const ml=[(S.ap.athr||'A/THR OFF'),(S.ap.vert||'–')+' · '+(S.ap.lat||'–'),'FLAPS '+(['0','1','2','3','FULL'][Math.round(S.ctl.flapLever)]||'')+' · GEAR '+(S.ctl.gear?'DOWN':'UP'),sim.apEngaged()?'AP1':'AP OFF'];
   ml.forEach((t,i)=>{ if(i===3&&!sim.apEngaged())g.fillStyle='#ffd166'; g.fillText(t,22,H2-150+i*22); g.fillStyle=GR; });
   const rr=Math.min(80,W2*.08), rx=rr+28, ry=cy+30, rng=20*1852; g.fillStyle='rgba(0,20,8,.4)'; g.beginPath(); g.arc(rx,ry,rr,0,Math.PI*2); g.fill(); g.fillStyle=GR; g.stroke(); g.globalAlpha=.4; g.beginPath(); g.arc(rx,ry,rr/2,0,Math.PI*2); g.stroke(); g.globalAlpha=1;
+  { const sw=performance.now()/1000*1.4%(Math.PI*2); g.save(); g.shadowBlur=0; g.beginPath(); g.arc(rx,ry,rr,0,Math.PI*2); g.clip();
+    for(let i=0;i<28;i++){ g.fillStyle=`rgba(88,255,143,${(0.22*(1-i/28)).toFixed(3)})`; g.beginPath(); g.moveTo(rx,ry); g.arc(rx,ry,rr,sw-(i+1)*0.035-Math.PI/2,sw-i*0.035-Math.PI/2); g.closePath(); g.fill(); }
+    g.strokeStyle='rgba(170,255,200,.9)'; L(rx,ry,rx+Math.cos(sw-Math.PI/2)*rr,ry+Math.sin(sw-Math.PI/2)*rr);
+    g.fillStyle='rgba(0,0,0,.18)'; for(let y=ry-rr;y<ry+rr;y+=3)g.fillRect(rx-rr,y,rr*2,1); g.restore(); g.fillStyle=GR; g.strokeStyle=GR;
+    g.font='10px "B612 Mono",monospace'; g.textAlign='center'; for(let k=0;k<12;k++){ const b=(k*30-a.hdg)*DEG, s1=Math.sin(b), c1=Math.cos(b); L(rx+s1*rr,ry-c1*rr,rx+s1*(rr+(k%3?4:7)),ry-c1*(rr+(k%3?4:7))); if(k%3===0)g.fillText('NESW'[k/3],rx+s1*(rr+14),ry-c1*(rr+14)); } }
   const toXY=(la,lo)=>{ const dd=dist(S.lat,S.lon,la,lo), b=(brg(S.lat,S.lon,la,lo)-a.hdg)*DEG; return dd>rng?null:[rx+Math.sin(b)*dd/rng*rr,ry-Math.cos(b)*dd/rng*rr]; };
   for(const ap of AIRPORTS){ if(Math.abs(ap.lat-S.lat)>0.5)continue; const p=toXY(ap.lat,ap.lon); if(p){ g.fillStyle=ap.icao===(f.to&&f.to.icao)?'#ffd166':GR; g.beginPath(); g.arc(p[0],p[1],3.5,0,Math.PI*2); g.fill(); g.fillStyle=GR; } }
   if(wp){ const dd=dist(S.lat,S.lon,wp.lat,wp.lon), b=(brg(S.lat,S.lon,wp.lat,wp.lon)-a.hdg)*DEG, k=Math.min(1,dd/rng); g.strokeStyle='#ff66d9'; g.setLineDash([4,4]); L(rx,ry,rx+Math.sin(b)*k*rr,ry-Math.cos(b)*k*rr); g.setLineDash([]); g.strokeStyle=GR; }
