@@ -21,3 +21,5 @@ Heading Zero is open source under the GNU General Public License, version 2 or l
 - Airport time zones: OpenFlights airport data (https://openflights.org/data, ODbL), checked by hand.
 - Night sky: Tycho-2 star map shipped with CesiumJS, brightened for the screen. Sun and Moon positions from
   standard low-precision formulas (Astronomical Almanac).
+- Title screen Earth: day, night and cloud textures by Solar System Scope (https://www.solarsystemscope.com/textures/, CC BY 4.0),
+  as resized in the three.js examples.
