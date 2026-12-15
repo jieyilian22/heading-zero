@@ -808,9 +808,8 @@ function depRender(flipI){ const r=$('depRows'); if(!r)return; if(r.children.len
   else [...r.children].forEach((b,i)=>{ b.classList.toggle('on',i===depSel); b.setAttribute('aria-current',i===depSel); });
   const d=DEP[depSel], clk=depClock(), w=windFor(), wx={calm:'FEW CLOUDS',light:'LIGHT WIND',moderate:'XWIND 15KT',strong:'GUSTS 25KT'}[opt.wx]||'';
   $('depClock').textContent=clk;
-  $('depLog').textContent='*** A320NEO FMGS  HZ-OS V.2026.12 ***\n>ORIGIN '+opt.from+'  '+cityName(opt.from).toUpperCase()+'\n>WIND '+String(w.dir).padStart(3,'0')+'/'+w.spd+'KT  '+wx+'\n>PHOTOREAL CITIES  '+(document.body.classList.contains('cesium')?'ONLINE':'STANDBY')+'\n>314 LANDMARKS LOADED\n>REAL SKY / TIME OF DAY ENABLED';
-  $('acars').innerHTML=`<div class="rterm"><div class="t">ACARS ${String(140+depSel).padStart(4,'0')} / ${esc(clk)}</div>${esc(d.txt.replace(/\n/g,' '))}<div class="go">&gt; ${d.id==='settings'?'PRESS ENTER TO OPEN':'PRESS ENTER TO BOARD'}</div></div>`;
-  $('depVer').textContent='VER. 2026.12.14_'+depHHMM(0);
+  $('depLog').textContent='*** A320NEO FMGS  HZ-OS V1.0 ***\n>ORIGIN '+opt.from+'  '+cityName(opt.from).toUpperCase()+'\n>WIND '+String(w.dir).padStart(3,'0')+'/'+w.spd+'KT  '+wx+'\n>PHOTOREAL CITIES  '+(document.body.classList.contains('cesium')?'ONLINE':'STANDBY')+'\n>314 LANDMARKS LOADED\n>REAL SKY / TIME OF DAY ENABLED';
+  $('acars').innerHTML=`<div class="rterm"><div class="t"><span>ACARS ${String(140+depSel).padStart(4,'0')} / ${esc(clk)}</span><span>HEADING ZERO V1.0</span></div>${esc(d.txt.replace(/\n/g,' '))}<div class="go">&gt; ${d.id==='settings'?'PRESS ENTER TO OPEN':'PRESS ENTER TO BOARD'}</div></div>`;
 }
 // Check-in screen (after picking a mode): split-flap board with this flight BOARDING among real departures, and the boarding pass
 let fidsKey='';
@@ -837,7 +836,7 @@ function depBoard(i){ const d=DEP[i]; if(!d||(d.id==='expert'&&!EXPERT_ON))retur
 function depBind(){ const sr=$('sceneryRow'); if(sr)$('setHidden').appendChild(sr);
   $('depRows').addEventListener('click',e=>{ const b=e.target.closest('.row'); if(!b||b.disabled)return; depSel=+b.dataset.i; depBoard(depSel); });
   $('depRows').addEventListener('mouseover',e=>{ const b=e.target.closest('.row'); if(!b||b.disabled||+b.dataset.i===depSel)return; const o=depSel; depSel=+b.dataset.i; depRender([o,depSel]); });
-  $('planBack').onclick=depShow; setBind(); $('depTitle').onclick=()=>{ depHide(); titleShow(); };
+  $('planBack').onclick=depShow; setBind();
   window.addEventListener('keydown',e=>{ if(state!=='menu'||$('kidMap').style.display==='flex'||$('report').style.display==='grid')return;
     if(document.body.classList.contains('dep')){ if($('setPanel').classList.contains('open')){ setKey(e); return; }
       if(e.code==='ArrowDown'||e.code==='ArrowUp'){ e.preventDefault(); depMove(e.code==='ArrowDown'?1:-1); const b=$('depRows').children[depSel]; b&&b.focus({preventScroll:true}); }

@@ -205,9 +205,9 @@ body.dep #dep{display:block}
 #board .row:hover{filter:brightness(1.06)}#board .row:active{transform:translateY(2px)}
 #board .row:disabled{cursor:default;filter:grayscale(.8) brightness(.55)}
 #board .row:focus-visible{outline:2px solid #fff;outline-offset:2px}
-#acars{left:calc(min(410px,calc(100vw - 28px)) + clamp(14px,2.4vw,36px) + 16px);right:calc(clamp(14px,2.4vw,36px) + 346px);bottom:clamp(14px,3vh,30px);padding:12px}
+#acars{left:calc(min(410px,calc(100vw - 28px)) + clamp(14px,2.4vw,36px) + 16px);right:clamp(14px,2.4vw,36px);bottom:clamp(14px,3vh,30px);padding:12px}
 #acars .rterm{min-height:86px;padding:14px 18px;font-size:clamp(15px,1.25vw,19px);white-space:pre-wrap;text-transform:uppercase}
-#acars .h{display:none}#acars .t{font-size:11px;opacity:.6;margin-bottom:4px}
+#acars .h{display:none}#acars .t{display:flex;justify-content:space-between;font-size:11px;opacity:.6;margin-bottom:4px}
 #acars .go{margin-top:6px;opacity:.85}#acars .go::after{content:"_";animation:blink 1s steps(2) infinite}
 #depEnd{right:clamp(14px,2.4vw,36px);bottom:clamp(14px,3vh,30px);width:330px;padding:12px;display:flex;flex-direction:column;gap:9px}
 #depEnd .ver{display:flex;align-items:center;gap:8px}#depEnd .ver .rterm{flex:1;padding:6px 8px;font-size:12px;white-space:nowrap}
@@ -533,7 +533,7 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
     <div id="depRows"></div>
   </section>
   <div id="acars" class="rfx" aria-live="polite"></div>
-  <div id="depEnd" class="rfx"><div class="ver"><div class="rterm" id="depVer"></div><i></i></div><button id="depTitle">[TITLE_SCREEN]</button><div class="hz"></div></div>
+  
   <section id="setPanel" aria-label="Settings">
     <div class="sh"><h2>SETTINGS<i>//</i></h2><span class="sub">HEADING ZERO &#183; OPTIONS</span><span class="hint">&#8593;&#8595; select &#160;&#183;&#160; &#8592; &#8594; change</span></div>
     <div class="tw"><span class="kc3" aria-hidden="true">Q</span><div class="stabs" role="tablist" id="setTabs"></div><span class="kc3" aria-hidden="true">E</span></div>
@@ -637,21 +637,21 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
   <div class="btns"><button class="pri" onclick="document.getElementById('help').style.display='none'">Close</button></div>
 </div></div>
 <script>window.FS={};</script>
-<script src="lib/three.min.js?v=20261215a"></script>
-<script src="title3d.js?v=20261215a"></script>
+<script src="lib/three.min.js?v=20261215b"></script>
+<script src="title3d.js?v=20261215b"></script>
 <link rel="stylesheet" href="cesium/Widgets/widgets.css">
 <script>window.CESIUM_BASE_URL="cesium/";</script>
-<script src="cesium/Cesium.js?v=20261215a"></script>
-<script src="airports.js?v=20261215a"></script><script src="tod.js?v=20261215a"></script>
-<script src="terrain.js?v=20261215a"></script>
-<script src="sim.js?v=20261215a"></script>
-<script src="displays.js?v=20261215a"></script>
-<script src="mcdu.js?v=20261215a"></script>
-<script src="cockpit.js?v=20261215a"></script>
-<script src="landmarks.js?v=20261215a"></script><script src="suburb.js?v=20261215a"></script>
-<script src="fgplane.js?v=20261215a"></script>
-<script src="cesiumworld.js?v=20261215a"></script><script src="world.js?v=20261215a"></script><script src="gauges.js?v=20261215a"></script>
-<script src="learn.js?v=20261215a"></script>
-<script src="nav.js?v=20261215a"></script><script src="main.js?v=20261215a"></script>
+<script src="cesium/Cesium.js?v=20261215b"></script>
+<script src="airports.js?v=20261215b"></script><script src="tod.js?v=20261215b"></script>
+<script src="terrain.js?v=20261215b"></script>
+<script src="sim.js?v=20261215b"></script>
+<script src="displays.js?v=20261215b"></script>
+<script src="mcdu.js?v=20261215b"></script>
+<script src="cockpit.js?v=20261215b"></script>
+<script src="landmarks.js?v=20261215b"></script><script src="suburb.js?v=20261215b"></script>
+<script src="fgplane.js?v=20261215b"></script>
+<script src="cesiumworld.js?v=20261215b"></script><script src="world.js?v=20261215b"></script><script src="gauges.js?v=20261215b"></script>
+<script src="learn.js?v=20261215b"></script>
+<script src="nav.js?v=20261215b"></script><script src="main.js?v=20261215b"></script>
 </body>
 </html>
