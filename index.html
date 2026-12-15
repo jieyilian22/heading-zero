@@ -131,7 +131,7 @@ body.dep #dep{display:block}
 #dep .plane .leg{position:absolute;left:96%;top:44%;width:8px;height:36%;background:#2a2e3a}
 #dep .plane .shadow{position:absolute;left:10%;right:4%;bottom:-3%;height:9%;border-radius:50%;background:radial-gradient(rgba(0,0,0,.55),transparent 70%)}
 /* Split-flap departures board (top right) and boarding pass (bottom right), kept from the airline theme */
-#menu>#fids,#menu>#stub{pointer-events:none}body.dep #fids,body.dep #stub{display:none}
+#menu>#fids,#menu>#stub{pointer-events:none;display:none!important}/* board + pass parked for now (Jieyi 2026-12-15: too crowded) */body.dep #fids,body.dep #stub{display:none}
 #fids{--cw:15px;--chh:25px;--fs:16px;position:absolute;right:clamp(14px,2.4vw,36px);top:clamp(14px,3vh,30px);width:min(668px,calc(100vw - 28px));padding:10px;border-radius:12px;font-family:"B612 Mono",monospace;color:#f2efe4;
  background:radial-gradient(circle at 14px 14px,#9aa0aa 0 2px,#3b3f47 2.5px 4px,transparent 4.5px),radial-gradient(circle at calc(100% - 14px) 14px,#9aa0aa 0 2px,#3b3f47 2.5px 4px,transparent 4.5px),radial-gradient(circle at 14px calc(100% - 14px),#9aa0aa 0 2px,#3b3f47 2.5px 4px,transparent 4.5px),radial-gradient(circle at calc(100% - 14px) calc(100% - 14px),#9aa0aa 0 2px,#3b3f47 2.5px 4px,transparent 4.5px),repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px),linear-gradient(160deg,#4a4e57,#25272d 35%,#33363d 60%,#1c1e22);
  box-shadow:0 30px 60px rgba(0,0,0,.65),0 8px 18px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.25),inset 0 -2px 0 rgba(0,0,0,.5);animation:bdin .7s cubic-bezier(.2,.9,.3,1) both}
@@ -502,7 +502,7 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
 #brief .sec{background:none!important;border:1px solid rgba(255,255,255,.25)!important;color:#d9dce0!important;font:13px "Share Tech Mono",monospace!important;border-radius:4px!important}
 #brief .memo{background:#030805!important;border:3px solid #141619!important;border-radius:5px!important;color:#45ff6e!important;font:13px/1.4 "Share Tech Mono",monospace!important;text-shadow:0 0 5px rgba(69,255,110,.6);box-shadow:inset 0 0 14px #000}
 #brief .note{color:#a9aeb4!important;font-size:12px}
-#kidTrip>*{background:none!important;border:0!important;box-shadow:none!important}#kidTrip{padding:2px;background:#030805!important;border:3px solid #141619!important;border-radius:5px!important;box-shadow:inset 0 0 14px #000!important;color:#45ff6e!important;font-family:"Share Tech Mono",monospace!important;text-shadow:0 0 5px rgba(69,255,110,.6)}#kidTrip *{color:inherit!important;font-family:inherit!important}#brief .todBox button{background:#030805!important;border:2px solid #141619!important;color:#45ff6e!important;font-family:"Share Tech Mono",monospace!important}
+#kidTrip .why{margin:6px 0 8px;font-size:14px;line-height:1.45;color:#d9ffe0!important;text-shadow:0 0 4px rgba(69,255,110,.4)}#kidTrip small{display:block;opacity:.75;font-size:12px}#kidTrip>*{background:none!important;border:0!important;box-shadow:none!important}#kidTrip{padding:2px;background:#030805!important;border:3px solid #141619!important;border-radius:5px!important;box-shadow:inset 0 0 14px #000!important;color:#45ff6e!important;font-family:"Share Tech Mono",monospace!important;text-shadow:0 0 5px rgba(69,255,110,.6)}#kidTrip *{color:inherit!important;font-family:inherit!important}#brief .todBox button{background:#030805!important;border:2px solid #141619!important;color:#45ff6e!important;font-family:"Share Tech Mono",monospace!important}
 #brief .todBox button small{color:rgba(69,255,110,.6)!important}#brief .todBox button[aria-pressed=true]{border-color:#f7941d!important;box-shadow:0 0 12px rgba(247,148,29,.45)!important}
 </style>
 </head>
@@ -637,21 +637,21 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
   <div class="btns"><button class="pri" onclick="document.getElementById('help').style.display='none'">Close</button></div>
 </div></div>
 <script>window.FS={};</script>
-<script src="lib/three.min.js?v=20261215b"></script>
-<script src="title3d.js?v=20261215b"></script>
+<script src="lib/three.min.js?v=20261215c"></script>
+<script src="title3d.js?v=20261215c"></script>
 <link rel="stylesheet" href="cesium/Widgets/widgets.css">
 <script>window.CESIUM_BASE_URL="cesium/";</script>
-<script src="cesium/Cesium.js?v=20261215b"></script>
-<script src="airports.js?v=20261215b"></script><script src="tod.js?v=20261215b"></script>
-<script src="terrain.js?v=20261215b"></script>
-<script src="sim.js?v=20261215b"></script>
-<script src="displays.js?v=20261215b"></script>
-<script src="mcdu.js?v=20261215b"></script>
-<script src="cockpit.js?v=20261215b"></script>
-<script src="landmarks.js?v=20261215b"></script><script src="suburb.js?v=20261215b"></script>
-<script src="fgplane.js?v=20261215b"></script>
-<script src="cesiumworld.js?v=20261215b"></script><script src="world.js?v=20261215b"></script><script src="gauges.js?v=20261215b"></script>
-<script src="learn.js?v=20261215b"></script>
-<script src="nav.js?v=20261215b"></script><script src="main.js?v=20261215b"></script>
+<script src="cesium/Cesium.js?v=20261215c"></script>
+<script src="airports.js?v=20261215c"></script><script src="tod.js?v=20261215c"></script>
+<script src="terrain.js?v=20261215c"></script>
+<script src="sim.js?v=20261215c"></script>
+<script src="displays.js?v=20261215c"></script>
+<script src="mcdu.js?v=20261215c"></script>
+<script src="cockpit.js?v=20261215c"></script>
+<script src="landmarks.js?v=20261215c"></script><script src="suburb.js?v=20261215c"></script>
+<script src="fgplane.js?v=20261215c"></script>
+<script src="cesiumworld.js?v=20261215c"></script><script src="world.js?v=20261215c"></script><script src="gauges.js?v=20261215c"></script>
+<script src="learn.js?v=20261215c"></script>
+<script src="nav.js?v=20261215c"></script><script src="main.js?v=20261215c"></script>
 </body>
 </html>
