@@ -942,7 +942,12 @@ function fidsRender(){ const r=$('fidsRows'); if(!r||document.body.classList.con
   if(flip)[...r.children].forEach(c=>c.classList.add('flip'));
   $('fidsClock').textContent=cityName(opt.from).toUpperCase()+' · '+depClock(); $('fidsNote').textContent=me.f+' · '+(ex?'SCENIC FLIGHT':'A320NEO')+' · CHECK-IN OPEN';
   const w=windFor(), wx={calm:'FEW CLOUDS',light:'LIGHT WIND',moderate:'XWIND 15KT',strong:'GUSTS 25KT'}[opt.wx]||'';
-  $('stubFrom').textContent=opt.from; $('stubTo').textContent=ex?opt.from:opt.to; $('stubGate').textContent=me.g; $('stubTime').textContent=me.t; $('stubWx').textContent=me.f+' · '+String(w.dir).padStart(3,'0')+'/'+w.spd+'KT · '+wx; }
+  $('stubFrom').textContent=opt.from; $('stubTime').textContent=me.t;
+  if(ex){ // Explore: a scenic tour pass, not an airport-to-the-same-airport ticket
+    const cl=Math.cos(from.lat*DEG), n=((FS.landmarks&&FS.landmarks.list)||[]).filter(l=>{ const dy=(l.lat-from.lat)*110.95, dx=(l.lon-from.lon)*111.32*cl; return dx*dx+dy*dy<60*60; }).length;
+    $('stubL2').textContent='TOUR'; $('stubTo').textContent=cityName(opt.from).toUpperCase().slice(0,11); $('stubL3').textContent='SIGHTS'; $('stubGate').textContent=String(n||'-');
+    $('stubWx').textContent=me.f+' · SCENIC FLIGHT · 1,500 FT · '+wx; }
+  else { $('stubL2').textContent='TO'; $('stubTo').textContent=opt.to; $('stubL3').textContent='GATE'; $('stubGate').textContent=me.g; $('stubWx').textContent=me.f+' · '+String(w.dir).padStart(3,'0')+'/'+w.spd+'KT · '+wx; } }
 function depMove(dir){ let i=depSel; for(let n=0;n<DEP.length;n++){ i=(i+dir+DEP.length)%DEP.length; if(!(DEP[i].id==='expert'&&!EXPERT_ON))break; } if(i!==depSel){ depSel=i; depRender(); FS.audio&&FS.audio.click&&FS.audio.click(); } }
 function depShow(){ document.body.classList.add('dep'); dep3dOn(true); $('setPanel').classList.remove('open'); $('dep').classList.remove('set'); $('board').style.display=''; const m=DEP.findIndex(d=>d.mode===opt.mode); if(m>=0&&!(DEP[m].id==='expert'&&!EXPERT_ON))depSel=m; depRender(); const b=$('depRows').children[depSel]; b&&b.focus({preventScroll:true}); }
 function depHide(){ document.body.classList.remove('dep'); dep3dOn(false); }
