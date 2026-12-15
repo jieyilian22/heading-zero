@@ -640,21 +640,25 @@ let hudCtx=null;
 /* Explore a city in-flight HUD, after the fighter-game references: lime phosphor symbology over the view
    (heading tape, pitch ladder, SPD / ALT readouts, flight path marker), white and amber text in the corners,
    and a bracketed radar scope bottom left with the sights around the plane. Drawn on #hudc in every view. */
+const EX_SYM=false;
 function exHud(g,W2,H2){ const d=S.d, a=d.att, k=S.kid||{}, cx=W2/2, cy=H2*.47, ppd=H2/48, sc=clamp(W2/1400,.72,1.15);
   const GR='#b6ff4d', WH='#f4f4ee', AM='#ffd23a', F=n=>`${Math.round(n*sc)}px "Share Tech Mono","B612 Mono",monospace`;
   const T=(t,x,y,al,col)=>{ g.textAlign=al||'center'; if(col)g.fillStyle=col; g.fillText(t,x,y); }, L=(x1,y1,x2,y2)=>{ g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); };
   g.lineCap='round'; g.textBaseline='middle';
   const glow=(col,b)=>{ g.strokeStyle=col; g.fillStyle=col; g.shadowColor=col; g.shadowBlur=b; };
   glow(GR,7); g.lineWidth=1.7*sc; g.font=F(16);
+  // target for the objective text and radar
+  const tg=FS.nav&&FS.nav.target?FS.nav.target(opt,S):null; let rel=0, km=0;
+  if(tg){ rel=wrap180(sim.brg(S.lat,S.lon,tg.lat,tg.lon)-a.hdg); km=sim.dist(S.lat,S.lon,tg.lat,tg.lon)/1000; }
+  // centre HUD symbology: off in Explore (Jieyi 2026-12-15). Kept for a later HUD option.
+  if(EX_SYM){
   // heading tape across the top of the HUD
   const hy=H2*.2, hw=Math.min(560,W2*.4); g.globalAlpha=.95;
   for(let h=Math.floor(a.hdg/5)*5-60;h<=a.hdg+60;h+=5){ const x=cx+(h-a.hdg)*hw/90; if(Math.abs(x-cx)>hw/2)continue; const big=h%10===0, hh=((h%360)+360)%360;
     L(x,hy,x,hy-(big?12:6)); if(hh%90===0)T('NESW'[hh/90],x,hy-26); else if(big&&hh%30===0)T(String(hh/10),x,hy-26); }
   g.globalAlpha=1; const hb=String(Math.round(a.hdg)%360||360).padStart(3,'0'); g.font=F(17); T('['+hb+']',cx,hy+20);
   // target caret on the tape: where the next sight is
-  const tg=FS.nav&&FS.nav.target?FS.nav.target(opt,S):null; let rel=0, km=0;
-  if(tg){ rel=wrap180(sim.brg(S.lat,S.lon,tg.lat,tg.lon)-a.hdg); km=sim.dist(S.lat,S.lon,tg.lat,tg.lon)/1000; const x=cx+clamp(rel,-45,45)*hw/90;
-    glow(AM,8); g.beginPath(); g.moveTo(x,hy+4); g.lineTo(x-6,hy+14); g.lineTo(x+6,hy+14); g.closePath(); g.fill(); glow(GR,7); }
+  if(tg){ const x=cx+clamp(rel,-45,45)*hw/90; glow(AM,8); g.beginPath(); g.moveTo(x,hy+4); g.lineTo(x-6,hy+14); g.lineTo(x+6,hy+14); g.closePath(); g.fill(); glow(GR,7); }
   // pitch ladder, rotated with bank
   g.save(); g.beginPath(); g.rect(cx-W2*.2,hy+34,W2*.4,H2*.5); g.clip(); g.translate(cx,cy); g.rotate(-a.bank*DEG); g.translate(0,a.pitch*ppd);
   g.lineWidth=2.2*sc; L(-W2*.17,0,-60,0); L(60,0,W2*.17,0); g.lineWidth=1.5*sc; g.font=F(13);
@@ -678,6 +682,7 @@ function exHud(g,W2,H2){ const d=S.d, a=d.att, k=S.kid||{}, cx=W2/2, cy=H2*.47, 
   // aircraft state under the ladder ("GUN / HULL")
   g.font=F(18); const fl=['0','1','2','3','FULL'][clamp(Math.round(S.ctl.flapLever||0),0,4)];
   T('GEAR '+(S.ctl.gear?'DN':'UP')+'   FLAPS '+fl,cx-60,H2*.8,'left'); T('THR '+(S.ctl.thr&&S.ctl.thr[0]>0.9?'TOGA':S.ctl.thr&&S.ctl.thr[0]>0.05?'CL':'IDLE')+'   G '+(d.nz!=null?d.nz.toFixed(1):'1.0'),cx-60,H2*.8+24,'left');
+  }
   // top left: objective (white header, amber task), like the references
   g.shadowBlur=3; g.shadowColor='rgba(0,0,0,.8)'; g.fillStyle=WH; g.font=F(17); g.textAlign='left';
   const X0=26, Y0=H2*.045+20; T('EXPLORE : '+String(cityName(opt.from)||'').toUpperCase(),X0,Y0,'left',WH);
@@ -686,7 +691,8 @@ function exHud(g,W2,H2){ const d=S.d, a=d.att, k=S.kid||{}, cx=W2/2, cy=H2*.47, 
     T('  '+(km<10?km.toFixed(1):Math.round(km))+' KM  '+(Math.abs(rel)<10?'STRAIGHT AHEAD':rel<0?'TURN LEFT '+Math.round(-rel/5)*5+'°':'TURN RIGHT '+Math.round(rel/5)*5+'°'),X0,Y0+74,'left',AM); }
   g.fillStyle=WH; g.fillRect(12,Y0-12,2,96); g.fillStyle=AM; g.fillRect(10,Y0+70,6,14);
   // top right: sights seen
-  g.font=F(17); T('SIGHTS SEEN :  '+Object.keys(lmSeen).length,W2-26,Y0+(document.body.classList.contains('inflight')?44:0),'right',WH);
+  const yR=Y0+(document.body.classList.contains('inflight')?44:0); g.font=F(17); T('SIGHTS SEEN :  '+Object.keys(lmSeen).length,W2-26,yR,'right',WH);
+  g.font=F(15); T('SPD '+Math.round(d.ias)+(S.mini&&k.ph==='fly'?' > '+(k.spd||100):'')+' KT   ALT '+Math.round(S.alt/FT).toLocaleString('en-AU')+' FT',W2-26,yR+26,'right',WH);
   // radar scope, bottom left
   const rs=Math.round(clamp(W2*.17,170,250)), rx0=18, ry0=H2-rs-22, rcx=rx0+rs/2, rcy=ry0+rs/2+8, R=rs/2-14, rng=k.ph==='approach'?20000:6000;
   g.shadowBlur=0; g.fillStyle='rgba(6,14,10,.55)'; g.fillRect(rx0,ry0,rs,rs+8); glow(WH,0); g.lineWidth=1.4;
