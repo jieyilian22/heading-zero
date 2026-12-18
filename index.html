@@ -510,6 +510,11 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
 #brief .sec{background:none!important;border:1px solid rgba(255,255,255,.25)!important;color:#d9dce0!important;font:13px "Share Tech Mono",monospace!important;border-radius:4px!important}
 #brief .memo{background:#030805!important;border:3px solid #141619!important;border-radius:5px!important;color:#45ff6e!important;font:13px/1.4 "Share Tech Mono",monospace!important;text-shadow:0 0 5px rgba(69,255,110,.6);box-shadow:inset 0 0 14px #000}
 #brief .note{color:#a9aeb4!important;font-size:12px}
+/* route board and FLY stay docked at the bottom of the flight plan while the rest scrolls */
+#brief .flyDock{position:sticky;bottom:-18px;z-index:5;margin:14px -22px -18px;padding:12px 22px 16px;background:linear-gradient(180deg,rgba(38,40,44,.0),#2b2d31 14px,#26282c);box-shadow:0 -14px 22px -10px rgba(0,0,0,.65)}
+#brief .flyDock #summary{margin:0 0 10px;padding:8px 12px!important;font-size:12.5px!important;line-height:1.35!important}
+#brief .flyDock #fly{width:100%;margin:0}
+
 #kidTrip .why{margin:6px 0 8px;font-size:14px;line-height:1.45;color:#d9ffe0!important;text-shadow:0 0 4px rgba(69,255,110,.4)}#kidTrip small{display:block;opacity:.75;font-size:12px}#kidTrip>*{background:none!important;border:0!important;box-shadow:none!important}#kidTrip{padding:2px;background:#030805!important;border:3px solid #141619!important;border-radius:5px!important;box-shadow:inset 0 0 14px #000!important;color:#45ff6e!important;font-family:"Share Tech Mono",monospace!important;text-shadow:0 0 5px rgba(69,255,110,.6)}#kidTrip *{color:inherit!important;font-family:inherit!important}#brief .todBox button{background:#030805!important;border:2px solid #141619!important;color:#45ff6e!important;font-family:"Share Tech Mono",monospace!important}
 #brief .todBox button small{color:rgba(69,255,110,.6)!important}/* each time of day gets its own light colour */.todp button[data-v=dawn] i{color:#ff9e7a}.todp button[data-v=day] i{color:#ffd54a}.todp button[data-v=dusk] i{color:#ff7d3b}.todp button[data-v=night] i{color:#a9c8ff}.todp button[data-v=now] i{color:#e8edf2}.todp button i{filter:drop-shadow(0 0 4px currentColor)}#brief .todBox button[aria-pressed=true]{border-color:#f7941d!important;box-shadow:0 0 12px rgba(247,148,29,.45)!important}
 </style>
@@ -588,8 +593,8 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
       <div class="adv"><label for="start">Start</label><select id="start"><option value="cold">Cold and dark</option><option value="runway" selected>Runway, ready</option><option value="tod">Top of descent</option><option value="final">12 nm final</option></select></div>
       <div class="adv"><label for="wx">Weather</label><select id="wx"><option value="calm">Calm, few clouds</option><option value="light">Light wind</option><option value="moderate">15 kt crosswind</option><option value="strong">Gusty 25 kt</option></select></div>
     </div>
-    <div class="memo" id="summary" aria-live="polite"></div>
-    <button id="fly">Fly</button>
+    <div class="flyDock"><div class="memo" id="summary" aria-live="polite"></div>
+    <button id="fly">Fly</button></div>
     <button id="tutBtn" class="sec">New to flying? Fly your first flight with help</button>
     </div>
     <p class="note" id="sceneryRow"><label for="scenery">Scenery</label> <select id="scenery"><option value="real">Real world: photoreal 3D cities (Google)</option><option value="osm">Real world: satellite imagery and simple 3D buildings</option><option value="classic">Classic: lighter, for older computers</option></select></p>
@@ -645,21 +650,21 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
   <div class="btns"><button class="pri" onclick="document.getElementById('help').style.display='none'">Close</button></div>
 </div></div>
 <script>window.FS={};</script>
-<script src="lib/three.min.js?v=20261218c"></script>
-<script src="title3d.js?v=20261218c"></script>
+<script src="lib/three.min.js?v=20261218d"></script>
+<script src="title3d.js?v=20261218d"></script>
 <link rel="stylesheet" href="cesium/Widgets/widgets.css">
 <script>window.CESIUM_BASE_URL="cesium/";</script>
-<script src="cesium/Cesium.js?v=20261218c"></script>
-<script src="airports.js?v=20261218c"></script><script src="tod.js?v=20261218c"></script>
-<script src="terrain.js?v=20261218c"></script>
-<script src="sim.js?v=20261218c"></script>
-<script src="displays.js?v=20261218c"></script>
-<script src="mcdu.js?v=20261218c"></script>
-<script src="cockpit.js?v=20261218c"></script>
-<script src="landmarks.js?v=20261218c"></script><script src="suburb.js?v=20261218c"></script>
-<script src="fgplane.js?v=20261218c"></script><script src="fgdeck.js?v=20261218c"></script>
-<script src="cesiumworld.js?v=20261218c"></script><script src="world.js?v=20261218c"></script><script src="gauges.js?v=20261218c"></script>
-<script src="learn.js?v=20261218c"></script>
-<script src="nav.js?v=20261218c"></script><script src="main.js?v=20261218c"></script>
+<script src="cesium/Cesium.js?v=20261218d"></script>
+<script src="airports.js?v=20261218d"></script><script src="tod.js?v=20261218d"></script>
+<script src="terrain.js?v=20261218d"></script>
+<script src="sim.js?v=20261218d"></script>
+<script src="displays.js?v=20261218d"></script>
+<script src="mcdu.js?v=20261218d"></script>
+<script src="cockpit.js?v=20261218d"></script>
+<script src="landmarks.js?v=20261218d"></script><script src="suburb.js?v=20261218d"></script>
+<script src="fgplane.js?v=20261218d"></script><script src="fgdeck.js?v=20261218d"></script>
+<script src="cesiumworld.js?v=20261218d"></script><script src="world.js?v=20261218d"></script><script src="gauges.js?v=20261218d"></script>
+<script src="learn.js?v=20261218d"></script>
+<script src="nav.js?v=20261218d"></script><script src="main.js?v=20261218d"></script>
 </body>
 </html>
