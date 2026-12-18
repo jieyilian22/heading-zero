@@ -27,7 +27,14 @@ const AC={
   confs:[['0',0,0,0,0,0,999],['1',18,0,0.10,0.35,0.006,230],['1+F',18,10,0.35,0.70,0.014,215],['2',22,15,0.55,0.90,0.024,200],['3',22,20,0.75,1.10,0.036,185],['FULL',27,35,1.0,1.40,0.060,177]],
   leverToConf:[0,1,3,4,5]
 };
-AC.ar=AC.span*AC.span/AC.S;
+AC.ar=AC.span*AC.span/AC.S; AC.deckZ=0;
+// other flyable types: same systems, own size, mass, thrust and flap limits
+const PROFILES={A320N:Object.assign({},AC),
+  A21N:Object.assign({},AC,{id:'A21N',name:'A321neo',engine:'CFM LEAP-1A32',S:122.4,len:44.51,oew:50300,mtow:97000,mlw:79200,mzfw:75600,fuelCap:26000,
+    thrust:143050,cd0:0.0182,clmax:1.36,tailstrike:9.7,wheelbase:16.91,pax:206,deckZ:-4.27,
+    confs:[['0',0,0,0,0,0,999],['1',18,0,0.10,0.35,0.006,235],['1+F',18,10,0.38,0.74,0.015,225],['2',22,14,0.58,0.95,0.025,215],['3',22,21,0.78,1.15,0.037,195],['FULL',27,34,1.02,1.45,0.060,190]]})};
+for(const p of Object.values(PROFILES))p.ar=p.span*p.span/p.S;
+function setAircraft(id){ const p=PROFILES[id]||PROFILES.A320N; Object.assign(AC,p); return AC; }
 
 /* ---------- Airports ---------- */
 function rwyEnds(ap){
@@ -550,7 +557,7 @@ function warnings(dt,d,V){
 
 /* ---------- Spawning ---------- */
 function setup(opt){
-  newState(); S.mode=opt.mode; S.mini=!!opt.mini; const f=S.fms;
+  if(opt.ac)setAircraft(opt.ac); newState(); S.mode=opt.mode; S.mini=!!opt.mini; const f=S.fms;
   f.from=APT[opt.from]; f.to=APT[opt.to]; f.depRwy=f.from.ends.find(e=>e.id===opt.depRwy)||f.from.ends[0]; f.arrRwy=f.to.ends.find(e=>e.id===opt.arrRwy)||f.to.ends[0];
   const D=dist(f.from.lat,f.from.lon,f.to.lat,f.to.lon); S.routeDist=D;
   f.crzFL=D<300e3?Math.round(clamp(D/1852/10*3+100,120,390)/10)*10:(D<900e3?350:370); if(f.crzFL>390)f.crzFL=390;
@@ -612,5 +619,5 @@ function readyForTakeoff(V){ poweredUp(); S.ctl.flapLever=1;S.flap=2; S.ctl.pbrk
   if(S.mode==='study'){ S.fms.v1=S.fms.vr=S.fms.v2=null; S.fms.flex=null; S.ctl.flapLever=0;S.flap=0; S.ctl.sbArm=false;S.ctl.abrk=0;S.lt.land=[0,0];S.lt.strobe=1;S.lt.nose=1;S.ap.vert='';} }
 function coldDark(){ const s=S; s.elec.ext=false; s.elec.extAvail=true; s.ctl.pbrk=true; s.ctl.flapLever=0;s.flap=0; s.fms.v1=s.fms.vr=s.fms.v2=null;s.fms.flex=null; s.signs.smoke=true; s.lt.dome=1; s.fcu.efis.forEach(e=>e.fd=true); s.fms.crzFLEntered=false; }
 
-FS.sim={AC,APT,S,setup,step,att,setAtt,isa,dist,brg,dest,enu,speeds,mass,leverTf,leverName,DET,confAt,routeBuild,apDisconnect,athrDisconnect,apEngaged,fillPerf,groundElev,ilsGeom,wrap360,wrap180,clamp,lerp,KT,FT,DEG,G,RE};
+FS.sim={AC,APT,S,setup,setAircraft,PROFILES,step,att,setAtt,isa,dist,brg,dest,enu,speeds,mass,leverTf,leverName,DET,confAt,routeBuild,apDisconnect,athrDisconnect,apEngaged,fillPerf,groundElev,ilsGeom,wrap360,wrap180,clamp,lerp,KT,FT,DEG,G,RE};
 })();

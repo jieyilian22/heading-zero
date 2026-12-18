@@ -33,11 +33,13 @@ FS.audio={
 };
 
 /* ---------------- menu ---------------- */
-const FLEET=[['A320N','A320neo','Airbus',true],['A220','A220-300','Airbus'],['A21N','A321neo','Airbus'],['A339','A330-900','Airbus'],['A359','A350-900','Airbus'],['A388','A380-800','Airbus'],['B38M','737 MAX 8','Boeing'],['B748','747-8','Boeing'],['B77W','777-300ER','Boeing'],['B789','787-9','Boeing']];
+const FLEET=[['A320N','A320neo','Airbus',true],['A220','A220-300','Airbus'],['A21N','A321neo','Airbus',true],['A339','A330-900','Airbus'],['A359','A350-900','Airbus'],['A388','A380-800','Airbus'],['B38M','737 MAX 8','Boeing'],['B748','747-8','Boeing'],['B77W','777-300ER','Boeing'],['B789','787-9','Boeing']];
 function buildMenu(){
   $('acList').innerHTML=FLEET.map(([id,n,m,ok])=>`<button class="ac" data-id="${id}" aria-pressed="${id===opt.ac}" ${ok?'':'disabled'}>${n}<small>${ok?m+' · flyable':m+' · after review'}</small></button>`).join('');
   const aps=[...AIRPORTS].sort((a,b)=>(a.city||a.name).localeCompare(b.city||b.name));
   const o=aps.map(a=>`<option value="${a.icao}">${esc((a.city||'')+' · '+a.iata+' / '+a.icao)}</option>`).join('');
+  $('acList').onclick=e=>{ const b=e.target.closest('button.ac'); if(!b||b.disabled)return; opt.ac=b.dataset.id; sim.setAircraft(opt.ac); W.setAircraft(opt.ac); for(const x of $('acList').querySelectorAll('button.ac'))x.setAttribute('aria-pressed',x===b); try{localStorage.setItem('fd-opt',JSON.stringify(opt));}catch(err){} summary(); };
+  sim.setAircraft(opt.ac); W.setAircraft(opt.ac);
   $('from').innerHTML=o; $('to').innerHTML=o; $('from').value=opt.from; $('to').value=opt.to;
   simpleUI(); $('start').value=opt.start; $('wx').value=opt.wx; todAll();
   document.querySelectorAll('#modeSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===opt.mode));
@@ -71,7 +73,7 @@ function fillRwys(keep){
 }
 function summary(){
   const f=sim.APT[opt.from],t=sim.APT[opt.to]; const d=dist(f.lat,f.lon,t.lat,t.lon)/1852; const w=windFor();
-  const tmin=d/440*60+25; const range=3400; const m=sim.mass();
+  const tmin=d/440*60+25; const range=opt.ac==='A21N'?3500:3400; const m=sim.mass();
   const lines=[
     ['ROUTE',`${f.icao} ${opt.depRwy||''} → ${t.icao} ${opt.arrRwy||''}`],
     ['DIST',`${Math.round(d)} NM · BLOCK ${String(Math.floor(tmin/60)).padStart(2,'0')}:${String(Math.round(tmin%60)).padStart(2,'0')}`],
@@ -79,13 +81,13 @@ function summary(){
     ['CRZ',`FL${String(S.fms.crzFL).padStart(3,'0')}`],
     ['WIND',`${String(w.dir).padStart(3,'0')}°/${w.spd}${w.gust?'G'+Math.round(w.spd*1.4):''} KT`]];
   let html=lines.map(([k,v])=>`<div><span class="k">${k.padEnd(6,' ')}</span><span class="v">${esc(v)}</span></div>`).join('');
-  if(d>range)html+=`<div class="w">BEYOND A320neo RANGE (~${range} NM). Pick a closer pair.</div>`;
+  if(d>range)html+=`<div class="w">BEYOND ${esc(sim.AC.name).toUpperCase()} RANGE (~${range} NM). Pick a closer pair.</div>`;
   if(opt.from===opt.to)html+=`<div class="c">CIRCUIT: same departure and arrival.</div>`;
   if(opt.mode==='study'&&opt.start==='cold')html+=`<div class="c">COLD AND DARK: use the checklist (Tab).</div>`;
   $('summary').innerHTML=html;
 }
 function preview(){ try{ fidsRender(); }catch(e){}
-  const w=windFor(); sim.setup({mode:opt.mode,mini:opt.mode==='kids',scenic:opt.mode!=='study',from:opt.from,to:opt.to,depRwy:opt.depRwy,arrRwy:opt.arrRwy,start:'runway',windDir:w.dir,windSpd:w.spd,gust:w.gust});
+  const w=windFor(); sim.setup({ac:opt.ac,mode:opt.mode,mini:opt.mode==='kids',scenic:opt.mode!=='study',from:opt.from,to:opt.to,depRwy:opt.depRwy,arrRwy:opt.arrRwy,start:'runway',windDir:w.dir,windSpd:w.spd,gust:w.gust});
   for(const k of Object.keys(S))if(k[0]==='_')delete S[k]; S.kidCam=null; S.rateReq=1; S.timeAccel=1;
   sim.step(0.001); W.setOrigin(S.lat,S.lon); W.loadAirports([...new Set([opt.from,opt.to])]); loadTerrain(); W.setTime(opt.tod,opt.from); todAll(); W.setClouds(opt.wx==='strong'?'broken':opt.wx==='moderate'?'scattered':'few');
   summary(); try{localStorage.setItem('fd-opt',JSON.stringify(opt));}catch(e){}
@@ -106,7 +108,7 @@ function startFlightNow(ov){ if(typeof ov==='string'){ const keep=opt.start; opt
   sim.step(0.001); W.setOrigin(S.lat,S.lon); W.loadAirports([...new Set([opt.from,opt.to])]); loadTerrain(); W.setTime(opt.tod,opt.from); $('todFly').classList.remove('open');
   addHoops();
   state='flight'; document.body.classList.add('inflight'); $('menu').style.display='none'; $('hud').style.display='block'; setView(opt.start==='tod'?'chase':'cockpit');
-  head={yaw:0,pitch:-7,fov:64}; S.events=[]; lastStepT=performance.now();
+  head={yaw:0,pitch:-7,fov:64}; S.events=[]; W.setAircraft(opt.ac); if(cockpitRoot)cockpitRoot.position.z=-14.8+(sim.AC.deckZ||0); lastStepT=performance.now();
   FS.cockpit.mcdus.forEach(m=>{m.page=opt.mode==='study'&&opt.start==='cold'?'INIT':'F-PLN';m.sp='';});
   toast(opt.mode==='study'?'Expert mode. Tab opens the procedure checklist.':'Casual sim. Follow the prompts at the bottom.');
   if(opt.mode==='study')$('flow').style.display=opt.start==='cold'?'block':'none'; else $('flow').style.display='none';

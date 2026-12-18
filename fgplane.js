@@ -7,9 +7,12 @@ const TEX={'Fuse-Main.png':'fuse.jpg','LandingGears.png':'gear.jpg','engine-leap
 // align with the game's flight model: main wheels under the old reference point, wheel bottoms at y = -gearH
 const OFF=new THREE.Vector3(0,0.89,2.48);
 function texLoad(f){ return new Promise(res=>{ new THREE.TextureLoader().load(BASE+f,t=>{ t.encoding=THREE.sRGBEncoding; t.anisotropy=8; res(t); },undefined,()=>res(null)); }); }
-P.load=async function(){
-  const [j,bin]=await Promise.all([fetch(BASE+'a320.json').then(r=>r.json()),fetch(BASE+'a320.bin.txt').then(r=>r.text()).then(t=>{ const b=atob(t.trim()), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i); return u.buffer; })]);
-  const texs={}; await Promise.all(Object.entries(TEX).map(async([k,f])=>{ texs[k]=await texLoad(f); }));
+// one geometry file per type (the A321neo is the A320 with its fuselage plugs added), textures shared
+const GEO={A320N:'a320',A21N:'a321'}; const loads={}; let texP=null;
+P.load=function(id){ id=GEO[id]?id:'A320N'; return loads[id]||(loads[id]=loadGeo(GEO[id]).then(r=>{ r.userData.ac=id; return r; })); };
+async function loadGeo(f){
+  const [j,bin]=await Promise.all([fetch(BASE+f+'.json').then(r=>r.json()),fetch(BASE+f+'.bin.txt').then(r=>r.text()).then(t=>{ const b=atob(t.trim()), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i); return u.buffer; })]);
+  if(!texP)texP=(async()=>{ const t={}; await Promise.all(Object.entries(TEX).map(async([k,f])=>{ t[k]=await texLoad(f); })); return t; })(); const texs=await texP;
   const root=new THREE.Group(); root.name='fgA320'; root.position.copy(OFF);
   const groups={}; const piv=j.pivots;
   function grp(an){ if(!an)return root; if(groups[an])return groups[an]; const g=new THREE.Group(); g.name=an; const p=piv[an]; const isFan=an.startsWith('fan');
@@ -35,8 +38,8 @@ P.load=async function(){
     const m=new THREE.Mesh(g,mat(e)); m.castShadow=e.tex!=='placards.png'&&e.kind!=='glass'; m.receiveShadow=e.kind==='liv'||e.tex==='Fuse-Main.png';
     m.userData.kind=e.kind; m.userData.tex=e.tex; parent.add(m);
   }
-  P.group=root; P.ready=true; return root;
-};
+  P.group=P.group||root; P.ready=true; return root;
+}
 // cockpit view hides the fuselage skin and windscreen (wings and engines stay visible from the side windows)
 P.setExterior=function(g,ext){ g.traverse(o=>{ if(o.isMesh&&(o.userData.kind==='liv'||o.userData.kind==='glass'))o.visible=ext; }); };
 P.animate=function(g,gp,n1L,n1R,dt){ for(const c of g.children){ const a=c.userData.anim; if(!a)continue;

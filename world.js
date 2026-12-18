@@ -169,7 +169,12 @@ let fg=null, mini=null;
 function attachFG(root){ const A=W.aircraft; const keep=new Set(); A.traverse(o=>{ if(o.name==='cockpit')o.traverse(c=>keep.add(c)); });
   A.traverse(o=>{ if(o.isMesh&&!keep.has(o))o.visible=false; }); fg=root; A.add(fg);
   mini=fg.clone(); mini.name='fgMini'; const k=0.307; mini.scale.setScalar(k); mini.position.copy(fg.position).multiplyScalar(k); mini.position.y-=3.5*(1-k); mini.visible=false; A.add(mini);
-  W.fgOn=true; if(W.tod)fgEnv(W.tod); }
+  W.fgOn=true; if(W.tod)fgEnv(W.tod); if(W._acWant&&W._acWant!==root.userData.ac)W.setAircraft(W._acWant); }
+// switch the FlightGear exterior (and the flight deck inside it) to another type
+W.setAircraft=function(id){ W._acWant=id; if(!fg||!FS.fgPlane)return; FS.fgPlane.load(id).then(root=>{ if(W._acWant!==id||root===fg)return; const A=W.aircraft;
+  const DK=FS.fgDeck; A.remove(fg); if(mini)A.remove(mini); root.position.copy(fg.position); fg=root; FS.fgPlane.group=root; A.add(fg);
+  mini=fg.clone(); mini.name='fgMini'; const k=0.307; mini.scale.setScalar(k); mini.position.copy(fg.position).multiplyScalar(k); mini.position.y-=3.5*(1-k); mini.visible=false; A.add(mini);
+  if(DK&&DK.group)fg.add(DK.group); if(W.tod)fgEnv(W.tod); }).catch(e=>console.warn('type model failed',e)); };
 function fgEnv(t){ if(fg&&renderer)FS.fgPlane.envFor(renderer,t.top,t.night?0x0c1628:t.hor,t.night?0x05070a:0x4d5a44); }
 // Explore a city flies a small copy of the FlightGear A320neo. Until that model has loaded (or if it can't),
 // the simple built-in A320 model is shown at full size.
@@ -422,6 +427,7 @@ W.update=function(camera,dt,view){ W._dt=dt;
   for(const k in airportGroups){ const g=airportGroups[k]; for(const p of g.userData.papi){ _v.copy(camera.position).sub(g.position).sub(p.pos); const h=_v.y; const horiz=Math.max(1,Math.hypot(_v.x,_v.z)); const ang=Math.atan2(h,horiz)/DEG; const ahead=_v.dot(p.dir)<0; for(const u of p.units){ const white=ang>u.angle; const col=white?0xffffff:0xff2a1a; u.mesh.material.color.set(col); u.sprite.material.color.set(col); u.sprite.visible=ahead&&horiz<15000; } } }
   // exterior visibility
   const ext=view!=='cockpit'&&view!=='hud'; if(fg){ fg.visible=!W.kids; if(!W.kids){ FS.fgPlane.setExterior(fg,ext); FS.fgPlane.animate(fg,S.gearPos,S.eng[0]&&S.eng[0].n1,S.eng[1]&&S.eng[1].n1,dt); } if(mini&&!W.kids)mini.visible=false; } else A.getObjectByName('body').visible=ext; const DK=FS.fgDeck, deckOn=!!(DK&&fg&&!W.kids&&view==='cockpit');
+  if(DK&&DK.group){ if(DK.group.parent!==fg&&fg)fg.add(DK.group); DK.group.position.z=sim.AC.deckZ||0; }
   if(deckOn&&!DK._p)DK.load().then(()=>DK.attach(fg)).catch(e=>console.warn('Flight deck model failed, keeping simple cockpit',e));
   if(DK)DK.setActive(deckOn&&DK.wired); if(DK&&DK.group)DK.group.visible=DK.active;
   if(FS.cockpit&&FS.cockpit.root)FS.cockpit.root.visible=view==='cockpit'&&!(DK&&DK.active); if(DK)DK.update(); if(W.kids)kidsVisibility(ext);
