@@ -129,13 +129,14 @@ function AC_EYE(){return 3;}
 /* ---------------- views ---------------- */
 function setView(v){ if(v==='hud'&&opt.mode==='kids')v='chase'; view=v; $('bView').textContent='View: '+({cockpit:'Cockpit',hud:'HUD',chase:'Chase',flyby:'Flyby'}[v]); document.body.classList.toggle('hudview',v==='hud'); $('minis').style.display='none'; document.body.classList.toggle('cockpitview',v==='cockpit'); if(v==='flyby')flyby=null; }
 function nextView(){ const o=opt.mode==='kids'?['cockpit','chase','flyby']:['cockpit','hud','chase','flyby']; return o[(o.indexOf(view)+1)%o.length]; }
+const DPRESETS={1:{yaw:0,pitch:-10,fov:66},2:{yaw:30,pitch:-12,fov:40},3:{yaw:18,pitch:62,fov:72},4:{yaw:58,pitch:-50,fov:56},5:{yaw:-75,pitch:-5,fov:64}};
 const PRESETS={1:{yaw:0,pitch:-7,fov:64},2:{yaw:40,pitch:-22,fov:34},3:{yaw:22,pitch:58,fov:72},4:{yaw:42,pitch:-52,fov:52},5:{yaw:-75,pitch:-5,fov:64}};
 const EYE=new THREE.Vector3(-0.53,0.20,0.08);
 function updateCamera(dt){
   const A=W.aircraft;
   if(state==='menu'){ const t=performance.now()/1000*0.05; const p=A.position, sm=W.kids&&W.fgOn, wa=$('dep').classList.contains('live')&&document.body.classList.contains('dep'), r=sm?17:wa?44:48, hy=sm?2.2:wa?1.2:6; camera.position.set(p.x+Math.sin(t)*r,p.y+hy+Math.sin(t*0.7)*(sm?1:3),p.z+Math.cos(t)*r); camera.up.set(0,1,0); camera.lookAt(p.x,p.y+(sm?-1.4:1),p.z); camera.fov=50; camera.near=0.5; camera.updateProjectionMatrix(); return; }
   if(view==='cockpit'||view==='hud'){ const hv=view==='hud';
-    A.updateMatrixWorld(); const eye=EYE.clone(); cockpitRoot.localToWorld(eye); camera.position.copy(eye);
+    A.updateMatrixWorld(); const DK=FS.fgDeck, dk=!hv&&DK&&DK.active; const eye=dk?DK.eye.clone():EYE.clone(); (dk?DK.group:cockpitRoot).localToWorld(eye); camera.position.copy(eye);
     const q=new THREE.Quaternion().setFromEuler(hv?new THREE.Euler(0,0,0,'YXZ'):new THREE.Euler(head.pitch*DEG,-head.yaw*DEG,0,'YXZ')); camera.quaternion.copy(A.quaternion).multiply(q);
     // gentle buffet / vibration on ground roll
     if(S.onGround&&S.d&&S.d.gs>30){ camera.position.y+=Math.sin(performance.now()*0.05)*0.0015*S.d.gs/100; }
@@ -180,7 +181,7 @@ window.addEventListener('keydown',e=>{
     
     case 'KeyT':{ const st=[1,4,16,64]; const i=st.findIndex(x=>x>(S.rateReq||1)+0.01); setRate(i<0?1:st[i]); break; }
     case 'KeyC':setView(nextView());break;
-    case 'Digit1':case 'Digit2':S._looked=1;case 'Digit3':case 'Digit4':case 'Digit5': if(view!=='cockpit')setView('cockpit'); Object.assign(head,PRESETS[+e.code.slice(-1)]); break;
+    case 'Digit1':case 'Digit2':S._looked=1;case 'Digit3':case 'Digit4':case 'Digit5': if(view!=='cockpit')setView('cockpit'); Object.assign(head,(FS.fgDeck&&FS.fgDeck.active?DPRESETS:PRESETS)[+e.code.slice(-1)]); break;
     case 'Tab':$('flow').style.display=$('flow').style.display==='block'?'none':'block';break;
     case 'KeyH': if($('report').style.display==='grid')break; qrcShow(qrcPhase()); break;
     case 'KeyL': if(opt.mode==='kids'&&S.kid&&S.kid.ph==='fly'){ kidLand(); break; } lmLabelsOn=!lmLabelsOn; toast('Landmark labels '+(lmLabelsOn?'on':'off')); break;

@@ -26,3 +26,6 @@ Heading Zero is open source under the GNU General Public License, version 2 or l
 
 ## Interface fonts
 - Chakra Petch (Cadson Demak), Michroma (Vernon Adams) and Share Tech Mono (Carrois Apostrophe), from Google Fonts, SIL Open Font License 1.1. Self-hosted in `fonts/`.
+- Flight deck: A320 flight deck from the FlightGear A320 Family project
+  (https://github.com/legoboyvdlp/A320-family), GPL-2.0. Converted to a compact binary for the browser;
+  the game draws its own live displays on its screens. Licence: models/fg-a320deck/LICENSE-GPL2.txt

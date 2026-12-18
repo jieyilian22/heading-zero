@@ -392,5 +392,5 @@ function update(now){
   const em=FS.night?S.lt.integ*0.16:0; for(const p of panels){p.mesh.material.emissive.setScalar(em);}
 }
 function pick(ray){ const hits=ray.intersectObjects(clickables,false); for(const h of hits){ let o=h.object; if(o.userData.ctlParent)o=o.userData.ctlParent; if(o.userData.ctl){ const lp=o.worldToLocal(h.point.clone()); return {obj:o,def:o.userData.ctl,local:lp,point:h.point}; } } return null; }
-FS.cockpit={build,update,pick,root,clickables,mcdus,sdPage};
+FS.cockpit={build,update,pick,root,clickables,mcdus,sdPage,scr:screens};
 })();
