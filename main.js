@@ -33,7 +33,7 @@ FS.audio={
 };
 
 /* ---------------- menu ---------------- */
-const FLEET=[['A320N','A320neo','Airbus',true],['A220','A220-300','Airbus'],['A21N','A321neo','Airbus',true],['A339','A330-900','Airbus'],['A359','A350-900','Airbus'],['A388','A380-800','Airbus'],['B38M','737 MAX 8','Boeing'],['B748','747-8','Boeing'],['B77W','777-300ER','Boeing',true],['B789','787-9','Boeing']];
+const FLEET=[['A320N','A320neo','Airbus',true],['A220','A220-300','Airbus'],['A21N','A321neo','Airbus',true],['A339','A330-900','Airbus'],['A359','A350-900','Airbus'],['A388','A380-800','Airbus'],['B38M','737 MAX 8','Boeing'],['B748','747-8','Boeing'],['B77W','777-300ER','Boeing',true],['B789','787-9','Boeing',true]];
 function buildMenu(){
   $('acList').innerHTML=FLEET.map(([id,n,m,ok])=>`<button class="ac" data-id="${id}" aria-pressed="${id===opt.ac}" ${ok?'':'disabled'}>${n}<small>${ok?m+' · flyable':m+' · after review'}</small></button>`).join('');
   const aps=[...AIRPORTS].sort((a,b)=>(a.city||a.name).localeCompare(b.city||b.name));
@@ -73,7 +73,7 @@ function fillRwys(keep){
 }
 function summary(){
   const f=sim.APT[opt.from],t=sim.APT[opt.to]; const d=dist(f.lat,f.lon,t.lat,t.lon)/1852; const w=windFor();
-  const tmin=d/440*60+25; const range={A21N:3500,B77W:7370}[opt.ac]||3400; const m=sim.mass();
+  const tmin=d/440*60+25; const range={A21N:3500,B77W:7370,B789:7530}[opt.ac]||3400; const m=sim.mass();
   const lines=[
     ['ROUTE',`${f.icao} ${opt.depRwy||''} → ${t.icao} ${opt.arrRwy||''}`],
     ['DIST',`${Math.round(d)} NM · BLOCK ${String(Math.floor(tmin/60)).padStart(2,'0')}:${String(Math.round(tmin%60)).padStart(2,'0')}`],

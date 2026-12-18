@@ -8,7 +8,7 @@ function texLoad(f,base){ return new Promise(res=>{ new THREE.TextureLoader().lo
 async function gunzip(r){ const b=await r.arrayBuffer(), u=new Uint8Array(b,0,2); if(u[0]!==0x1f||u[1]!==0x8b)return b; if(typeof DecompressionStream==='undefined')throw new Error('no DecompressionStream'); return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
 // one geometry file per type; OFF aligns it with the flight model: main wheels under the reference point, wheel bottoms at y = -gearH
 // (the A321neo is the A320 with its fuselage plugs added; the 777-300ER is the FlightGear 777 by Franck VMD, GPL-2.0, white livery)
-const TYPES={A320N:{geo:'a320',off:[0,0.89,2.48]},A21N:{geo:'a321',off:[0,0.89,2.48]},B77W:{geo:'b77w',base:'models/fg-b777/',gz:true,off:[0,0.74,-7.0]}};
+const TYPES={A320N:{geo:'a320',off:[0,0.89,2.48]},A21N:{geo:'a321',off:[0,0.89,2.48]},B77W:{geo:'b77w',base:'models/fg-b777/',gz:true,off:[0,0.74,-7.0]},B789:{geo:'b789',base:'models/fg-b787/',gz:true,off:[0,-0.04,-2.13]}};
 const loads={}; const texP={};
 P.load=function(id){ id=TYPES[id]?id:'A320N'; return loads[id]||(loads[id]=loadGeo(TYPES[id]).then(r=>{ r.userData.ac=id; return r; })); };
 function texsFor(T){ const b=T.base||BASE; if(!texP[b])texP[b]=(async()=>{ const map=T.base?await fetch(b+'tex.json').then(r=>r.json()):TEX; const t={}; await Promise.all(Object.entries(map).map(async([k,f])=>{ t[k]=await texLoad(f,b); })); return t; })(); return texP[b]; }

@@ -34,3 +34,7 @@ Heading Zero is open source under the GNU General Public License, version 2 or l
   (https://github.com/franck-vmd/Boeing-777-Flightgear), GPL-2.0. Converted to compact binaries for the browser;
   plain white livery with the maker titles and registration removed; the game draws its own live displays on the
   deck's screens. Licences: models/fg-b777/LICENSE-GPL2.txt, models/fg-b777deck/LICENSE-GPL2.txt
+- 787-9: exterior (GEnx engines) and flight deck from the FlightGear Boeing 787 family by Omega95, Redneck, IskenderWang
+  and the 787-family contributors (https://github.com/IskenderWang/787-family), GPL-2.0. Plain white livery; converted to
+  compact binaries for the browser; our own displays are drawn on the deck's screens.
+  Licences: models/fg-b787/LICENSE-GPL2.txt, models/fg-b787deck/LICENSE-GPL2.txt

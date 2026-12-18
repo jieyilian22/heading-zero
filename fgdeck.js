@@ -5,7 +5,7 @@
 (function(){
 const D=FS.fgDeck={kind:'A320',eye:new THREE.Vector3(),centre:new THREE.Vector3()};
 // one state per flight deck type; the A321neo shares the A320 deck (moved forward by AC.deckZ)
-const DECK_OF={A320N:'A320',A21N:'A320',B77W:'B777'};
+const DECK_OF={A320N:'A320',A21N:'A320',B77W:'B777',B789:'B787'};
 const ST={}; let st=null;
 const FIELDS=['ready','loading','active','group','screens','parts','mats','_p','oldClick','newClick','wired','_em','_col','fcu'];
 for(const f of FIELDS)Object.defineProperty(D,f,{get:()=>st[f],set:v=>{ st[f]=v; },enumerable:true});
@@ -46,10 +46,20 @@ const B7BTN={
   ALT_Switch:{name:'ALT HOLD',hint:'Hold the current altitude',click:()=>{ if(S.onGround)return; S.fcu.alt=Math.round(ft()/100)*100; S.ap.vert='ALT'; S.fcu.appr=false; FS.audio.click(); },value:()=>S.ap.vert==='ALT'?'Active':'Off'},
   VS_Switch:{name:'V/S',hint:'Vertical speed mode (scroll the V/S wheel to set the rate)',click:()=>{ if(S.onGround)return; S.fcu.vs=Math.round(S.d.vs/100)*100; S.ap.vert='V/S'; S.fcu.appr=false; FS.audio.click(); },value:()=>S.ap.vert==='V/S'?S.fcu.vs+' ft/min':'Off'},
   'AP.disengage':{name:'A/P DISENGAGE',hint:'Autopilot disconnect bar',click:()=>{ FS.sim&&FS.sim.apDisconnect?FS.sim.apDisconnect():(S.fcu.ap1=S.fcu.ap2=false); },value:()=>(S.fcu.ap1||S.fcu.ap2)?'A/P engaged':'A/P off'}};
+// 787: FlightGear 787 family flight deck (IskenderWang/787-family, GPL-2.0) part names
+const MAP8={'AP 1':'APmaster','A/THR':'AT','APPR':'APapp','LOC':'APloc','Altitude knob':'ALT.knob','Heading knob':'HDG.knob','Speed knob':'SPD.knob','V/S knob':'VS.knob',
+  'SPD/MACH':'IAS-MACH','HDG-V/S / TRK-FPA':'HDG-TRK','Flight director':'FD.toggle','Flap lever':'flaps.lever','Landing gear lever':'gearlever',
+  'Speed brake lever':'spdbrk.lever','Thrust lever 1':'throttle.l','Thrust lever 2':'throttle.r','Sidestick':'Yoke.001','Nosewheel tiller':'tiller.l',
+  'PFD · Primary Flight Display':'pfd1.screen','ND · Navigation Display':'ND.screen','E/WD · Engine and Warning Display':'uecam.screen','SD · System Display':'lecam.screen'};
+const B8BTN={APlnav:B7BTN.LNAV_Switch,APvnav:B7BTN.VNAV_Switch,APalt:B7BTN.FLCH_Switch,APhdg:B7BTN.HDG_Switch,ALThold:B7BTN.ALT_Switch,APvs:B7BTN.VS_Switch,APdisengage:B7BTN['AP.disengage']};
 const CFG={
   A320:{base:'models/fg-a320deck/',eye:[-0.53,0.47,-16.32],centre:[0,0.2,-16.3],map:MAP,hide:/^(hud|inop|hud_box_grid)\.png$/,centred:{}},
   B777:{base:'models/fg-b777deck/',eye:[-0.535,0.80,-28.02],centre:[0,0.4,-28.0],map:MAP7,extra:B7BTN,hide:/^$/,centred:{'Yoke':1,'Yoke.001':1,'SPEED.knob':1,'HDG.knob':1,'ALT.knob':1},
-    presets:{1:{yaw:0,pitch:-10,fov:66},2:{yaw:12,pitch:-12,fov:34},3:{yaw:10,pitch:62,fov:72},4:{yaw:8,pitch:-55,fov:60},5:{yaw:-75,pitch:-5,fov:64}}}};
+    presets:{1:{yaw:0,pitch:-10,fov:66},2:{yaw:12,pitch:-12,fov:34},3:{yaw:10,pitch:62,fov:72},4:{yaw:8,pitch:-55,fov:60},5:{yaw:-75,pitch:-5,fov:64}},
+    mcp:{ias:['IAS.led1','IAS.led2','IAS.led3'],hdg:['HDG.led1','HDG.led2','HDG.led3'],vs:['VS.led1','VS.led2','VS.led3','VS.led4','VS.ledminus'],alt:['ALT.led1','ALT.led2','ALT.led3','ALT.led4','ALT.led5'],hide:/\.(led\d|ledminus|ind)$/}},
+  B787:{base:'models/fg-b787deck/',eye:[-0.568,2.20,-25.95],centre:[0,1.9,-26.4],map:MAP8,extra:B8BTN,hide:/^$/,centred:{'Yoke':1,'Yoke.001':1,'SPD.knob':1,'HDG.knob':1,'ALT.knob':1,'VS.knob':1},
+    presets:{1:{yaw:0,pitch:-10,fov:66},2:{yaw:12,pitch:-12,fov:34},3:{yaw:10,pitch:62,fov:72},4:{yaw:8,pitch:-55,fov:60},5:{yaw:-75,pitch:-5,fov:64}},
+    mcp:{ias:['APias.1','APias.10','APias.100'],hdg:['APhdg.1','APhdg.10','APhdg.100'],vs:['APvs.1','APvs.10','APvs.100','APvs.1000'],alt:['APalt.1','APalt.10','APalt.100','APalt.1000','APalt.10000'],hide:/^(APmach\.|APiasind|APmachind|APvsnegative|APvs\.minus1)/}}};
 D.use('A320N');
 function texLoad(f,base){ return new Promise(res=>{ new THREE.TextureLoader().load(base+f,t=>{ t.encoding=THREE.sRGBEncoding; t.anisotropy=8; res(t); },undefined,()=>res(null)); }); }
 async function gunzip(r){ const b=await r.arrayBuffer(), u=new Uint8Array(b,0,2); if(u[0]!==0x1f||u[1]!==0x8b)return b; /* already decoded by the server */ if(typeof DecompressionStream==='undefined')throw new Error('no DecompressionStream'); return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
@@ -90,7 +100,7 @@ D.load=function(){ if(D._p)return D._p; const my=st, C=CFG[D.kind], BASE=C.base;
 D.attach=function(fgRoot){ const C=FS.cockpit; if(!C||!D.group)return; fgRoot.add(D.group); const FP=FS.fgPlane; for(const m of D.mats){ FP.mats.push(m); if(FP._rt){ m.envMap=FP._rt.texture; m.needsUpdate=true; } }
   for(const sc of C.scr||[]){ const nm=sc.kind==='pfd'?(sc.side?'pfd2.screen':'pfd1.screen'):sc.kind==='nd'?(sc.side?'ND_R.screen':'ND.screen'):sc.kind==='ewd'?'uecam.screen':sc.kind==='sd'?'lecam.screen':sc.kind==='mcdu'?(C.mcdus.indexOf(sc.mcdu)===1?'mcdu2.screen':'mcdu1.screen'):null;
     const m=nm&&D.screens[nm]; if(m){ const mm=new THREE.MeshStandardMaterial({color:0x000000,emissive:0xffffff,emissiveMap:sc.t,roughness:CFG[D.kind].scrRough||0.08,metalness:0,envMapIntensity:0.35}); if(FS.fgPlane._rt)mm.envMap=FS.fgPlane._rt.texture; FS.fgPlane.mats.push(mm); m.material=mm; } }
-  const K=CFG[D.kind]; (D.kind==='B777'?mcpBuild:fcuBuild)();
+  const K=CFG[D.kind]; (D.kind==='A320'?fcuBuild:mcpBuild)();
   D.oldClick=C.clickables.slice(); D.newClick=[];
   for(const o of D.oldClick){ const def=o.userData.ctl; if(!def)continue; const fn=K.map[def.name]; const m=fn&&D.parts[fn]; if(!m||m.userData.ctl)continue; m.userData.ctl=def; D.newClick.push(m); }
   for(const [n,def] of Object.entries(K.extra||{})){ const m=D.parts[n]; if(m&&!m.userData.ctl){ m.userData.ctl=def; D.newClick.push(m); } }
@@ -113,6 +123,7 @@ const S=FS.S;
 D.update=function(){ if(!D.active)return; const P=D.parts, rot=(n,x,z)=>{ const m=P[n]; if(m){ m.userData.hinge.rotation.x=x||0; m.userData.hinge.rotation.z=z||0; } };
   const vis=(n,v)=>{ if(P[n])P[n].visible=!!v; };
   if(D.kind==='B777'){ upd777(P,rot,vis); night(); fcuTick(); return; }
+  if(D.kind==='B787'){ upd787(P,rot,vis); night(); fcuTick(); return; }
   rot('thr_l_body',-(S.ctl.thr[0])*0.55); rot('thr_r_body',-(S.ctl.thr[1])*0.55); rot('thr_l_button',-(S.ctl.thr[0])*0.55); rot('thr_r_button',-(S.ctl.thr[1])*0.55);
   rot('FlapsLever',S.ctl.flapLever*0.16-0.3); rot('SpdBrk',S.ctl.sb*0.6);
   const sx=S.ctl.sx||0, sy=S.ctl.sy||0; rot('sidestick_1',-sy*0.28,-sx*0.28); rot('sidestick_2',-sy*0.28,-sx*0.28);
@@ -141,17 +152,28 @@ function upd777(P,rot,vis){ const c=S.ctl;
   vis('LNAV_toggle',l==='NAV'); vis('VNAV_toggle',v==='CLB'||v==='DES'); vis('FLCH_toggle',/^OP /.test(v)); vis('HDG_toggle',l==='HDG'); vis('ALT_toggle',/^ALT/.test(v)); vis('VS_toggle',v==='V/S');
   const blink=Math.floor(performance.now()/400)%2; const w=S.warn.master===3&&!S.warn.silenced&&blink, ca=S.warn.master===2&&!S.warn.silencedC;
   vis('MST_WRN_L',w); vis('MST_WRN_R',w); vis('MST_CTN_L',ca); vis('MST_CTN_R',ca); }
+// 787: levers, yokes, MCP bar lights
+function upd787(P,rot,vis){ const c=S.ctl;
+  rot('throttle.l',-(c.thr[0])*0.62); rot('throttle.r',-(c.thr[1])*0.62);
+  rot('flaps.lever',-0.32+(c.flapLever||0)/FS.sim.flapMax()*0.64); rot('spdbrk.lever',(c.sb||0)*0.6);
+  const gl=P.gearlever; if(gl)gl.position.y=c.gear?-0.028:0;
+  const sx=c.sx||0, sy=c.sy||0, pz=-sy*0.07;
+  for(const n of ['Yoke','Yoke.001','apdisc','apdisc.001']){ const m=P[n]; if(m){ if(n[0]==='Y')m.userData.hinge.rotation.z=-sx*1.2; m.position.z=pz; } }
+  if(P.yokepitch)P.yokepitch.userData.hinge.rotation.x=-sy*0.1;
+  const v=S.ap.vert||'', l=S.ap.lat||'';
+  vis('AP.toggle',S.fcu.ap1||S.fcu.ap2); vis('AT.toggle',S.fcu.athr); vis('APP.toggle',S.fcu.appr); vis('LOC.toggle',S.fcu.loc); vis('FD.toggle',!(S.fcu.efis&&S.fcu.efis[0]&&S.fcu.efis[0].fd===false));
+  vis('LNAV.toggle',l==='NAV'); vis('VNAV.toggle',v==='CLB'||v==='DES'); vis('FLCH.toggle',/^OP /.test(v)); vis('HDG.toggle',l==='HDG'); vis('ALT.toggle',/^ALT/.test(v)); vis('VS.toggle',v==='V/S'); }
 // 777 MCP windows: the FlightGear digit strips are replaced by our own read-outs (white LCD digits)
-function mcpBuild(){ const P=D.parts, FCU=D.fcu, box=(names)=>{ const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]; let n=0;
+function mcpBuild(){ const P=D.parts, FCU=D.fcu, MC=CFG[D.kind].mcp, box=(names)=>{ const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]; let n=0;
     for(const nm of names){ const m=P[nm]; if(!m)continue; n++; m.visible=false; m.updateMatrixWorld(); m.geometry.computeBoundingBox(); const b=m.geometry.boundingBox.clone(); b.min.add(m.userData.hinge.position); b.max.add(m.userData.hinge.position); for(let i=0;i<3;i++){ lo[i]=Math.min(lo[i],b.min.getComponent(i)); hi[i]=Math.max(hi[i],b.max.getComponent(i)); } } return n?{lo,hi}:null; };
-  for(const nm of Object.keys(P))if(/\.(led\d|ledminus|ind)$/.test(nm)&&!/^(Mouse|ACP)/.test(nm))P[nm].visible=false;
+  for(const nm of Object.keys(P))if(MC.hide.test(nm)&&!/^(Mouse|ACP)/.test(nm))P[nm].visible=false;
   const win=(names,draw)=>{ const b=box(names); if(!b)return; const w=b.hi[0]-b.lo[0]+0.004, h=Math.hypot(b.hi[1]-b.lo[1],b.hi[2]-b.lo[2])+0.003;
     const cv=document.createElement('canvas'); cv.width=Math.round(w*12000); cv.height=Math.round(h*12000); const t=new THREE.CanvasTexture(cv);
     const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,toneMapped:false}));
     q.position.set((b.lo[0]+b.hi[0])/2,(b.lo[1]+b.hi[1])/2,(b.lo[2]+b.hi[2])/2+0.0008); q.rotation.x=-Math.atan2(b.hi[2]-b.lo[2],b.hi[1]-b.lo[1]); D.group.add(q);
     FCU.push({cv,t,draw,key:'',col:'#eef3f6',glow:'#9fd2ff',bg:'#0b0c0d'}); };
-  win(['IAS.led1','IAS.led2','IAS.led3'],()=>S.fcu.spdMan?'':(S.fcu.mach?'.'+String(Math.round((S.fcu.machV||0.84)*1000)):String(Math.round(S.fcu.spd))));
-  win(['HDG.led1','HDG.led2','HDG.led3'],()=>String(Math.round(S.fcu.hdg)%360||360).padStart(3,'0'));
-  win(['VS.led1','VS.led2','VS.led3','VS.led4','VS.ledminus'],()=>{ const vv=S.fcu.vs; return S.ap.vert==='V/S'?(vv<0?'-':'+')+String(Math.abs(vv)):''; });
-  win(['ALT.led1','ALT.led2','ALT.led3','ALT.led4','ALT.led5'],()=>String(S.fcu.alt)); }
+  win(MC.ias,()=>S.fcu.spdMan?'':(S.fcu.mach?'.'+String(Math.round((S.fcu.machV||0.84)*1000)):String(Math.round(S.fcu.spd))));
+  win(MC.hdg,()=>String(Math.round(S.fcu.hdg)%360||360).padStart(3,'0'));
+  win(MC.vs,()=>{ const vv=S.fcu.vs; return S.ap.vert==='V/S'?(vv<0?'-':'+')+String(Math.abs(vv)):''; });
+  win(MC.alt,()=>String(S.fcu.alt)); }
 })();

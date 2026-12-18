@@ -37,6 +37,10 @@ const PROFILES={A320N:Object.assign({},AC),
   B77W:Object.assign({},AC,{id:'B77W',name:'777-300ER',maker:'Boeing',engine:'GE90-115B',S:436.8,span:64.8,len:73.86,oew:167800,mtow:351500,mlw:251300,mzfw:237700,fuelCap:145500,
     thrust:513000,vmo:330,mmo:0.89,ceiling:43100,cd0:0.0165,e:0.82,cla:5.5,cl0:0.22,clmax:1.36,gearH:5.0,eyeH:8.2,tailstrike:8.5,wheelbase:31.22,pax:396,deckZ:0,
     confs:[['UP',0,0,0,0,0,999],['1',20,0,0.12,0.33,0.005,255],['5',20,5,0.32,0.62,0.012,235],['15',20,15,0.55,0.92,0.024,215],['20',27,20,0.72,1.10,0.034,195],['25',27,25,0.86,1.26,0.046,180],['30',27,30,0.98,1.40,0.058,170]],
+    leverToConf:[0,1,2,3,4,5,6],abLever:[0,2,3,4,6]}),
+  B789:Object.assign({},AC,{id:'B789',name:'787-9',maker:'Boeing',engine:'GEnx-1B74/75',S:360.5,span:60.12,len:62.81,oew:128850,mtow:254011,mlw:192777,mzfw:181437,fuelCap:101400,
+    thrust:330000,vmo:360,mmo:0.90,ceiling:43100,cd0:0.0158,e:0.83,cla:5.6,cl0:0.22,clmax:1.38,gearH:4.2,eyeH:6.5,tailstrike:9.5,wheelbase:25.98,pax:296,deckZ:0,
+    confs:[['UP',0,0,0,0,0,999],['1',20,0,0.12,0.33,0.005,250],['5',20,5,0.32,0.62,0.012,230],['15',20,15,0.55,0.92,0.024,200],['20',27,20,0.72,1.10,0.034,190],['25',27,25,0.86,1.26,0.046,175],['30',27,30,0.98,1.40,0.058,170]],
     leverToConf:[0,1,2,3,4,5,6],abLever:[0,2,3,4,6]})};
 for(const p of Object.values(PROFILES))p.ar=p.span*p.span/p.S;
 // flap lever helpers: Airbus-style stage n (0 up .. 4 landing) -> this type's lever stop, last stop, stop name
