@@ -8,7 +8,7 @@ function texLoad(f,base){ return new Promise(res=>{ new THREE.TextureLoader().lo
 async function gunzip(r){ const b=await r.arrayBuffer(), u=new Uint8Array(b,0,2); if(u[0]!==0x1f||u[1]!==0x8b)return b; if(typeof DecompressionStream==='undefined')throw new Error('no DecompressionStream'); return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
 // one geometry file per type; OFF aligns it with the flight model: main wheels under the reference point, wheel bottoms at y = -gearH
 // (the A321neo is the A320 with its fuselage plugs added; the 777-300ER is the FlightGear 777 by Franck VMD, GPL-2.0, white livery)
-const TYPES={A320N:{geo:'a320',off:[0,0.89,2.48]},A21N:{geo:'a321',off:[0,0.89,2.48]},B77W:{geo:'b77w',base:'models/fg-b777/',gz:true,off:[0,0.74,-7.0]},B789:{geo:'b789',base:'models/fg-b787/',gz:true,off:[0,-0.04,-2.13]}};
+const TYPES={A320N:{geo:'a320',off:[0,0.89,2.48]},A21N:{geo:'a321',off:[0,0.89,2.48]},B77W:{geo:'b77w',base:'models/fg-b777/',gz:true,off:[0,0.74,-7.0]},B789:{geo:'b789',base:'models/fg-b787/',gz:true,off:[0,-0.04,-2.13]},A333:{geo:'a333',base:'models/fg-a330/',gz:true,off:[0,0.16,-5.83]}};
 const loads={}; const texP={};
 P.load=function(id){ id=TYPES[id]?id:'A320N'; return loads[id]||(loads[id]=loadGeo(TYPES[id]).then(r=>{ r.userData.ac=id; return r; })); };
 function texsFor(T){ const b=T.base||BASE; if(!texP[b])texP[b]=(async()=>{ const map=T.base?await fetch(b+'tex.json').then(r=>r.json()):TEX; const t={}; await Promise.all(Object.entries(map).map(async([k,f])=>{ t[k]=await texLoad(f,b); })); return t; })(); return texP[b]; }
@@ -47,6 +47,7 @@ async function loadGeo(T){ const b=T.base||BASE;
 const LIVERY={
   a320:{title:{z:[-13.6,-1.6],y:[1.04,1.92]},fin:{z:[11.3,19.6],y:[2.25,8.1],e:[16.6,5.5],r:0.95}},
   a321:{title:{z:[-17.8,-5.8],y:[1.04,1.92]},fin:{z:[14.0,22.3],y:[2.25,8.1],e:[19.3,5.5],r:0.95}},
+  a333:{title:{z:[-20.8,-6.2],y:[1.5,2.55]},fin:{z:[24.0,38.0],y:[3.0,11.5],e:[31.9,7.5],r:1.25}},
   b77w:{title:{z:[-26.0,-7.6],y:[1.55,2.8]},fin:{z:[32.6,43.6],y:[3.4,12.6],e:[39.9,8.6],r:1.65},finAll:true},
   b789:{title:{z:[-23.2,-6.6],y:[2.9,4.08]},fin:{z:[21.5,35.0],y:[4.3,13.5],e:[29.3,8.3],r:1.3}}};
 const NAVY='#13203c', ORANGE='#ff7a3d', PL=[[32,2],[37,22],[58,35],[58,41],[37,35],[35,52],[43,58],[43,62],[32,59],[21,62],[21,58],[29,52],[27,35],[6,41],[6,35],[27,22]];

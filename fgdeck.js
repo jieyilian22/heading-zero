@@ -5,7 +5,7 @@
 (function(){
 const D=FS.fgDeck={kind:'A320',eye:new THREE.Vector3(),centre:new THREE.Vector3()};
 // one state per flight deck type; the A321neo shares the A320 deck (moved forward by AC.deckZ)
-const DECK_OF={A320N:'A320',A21N:'A320',B77W:'B777',B789:'B787'};
+const DECK_OF={A320N:'A320',A21N:'A320',A333:'A320',B77W:'B777',B789:'B787'};
 const ST={}; let st=null;
 const FIELDS=['ready','loading','active','group','screens','parts','mats','_p','oldClick','newClick','wired','_em','_col','fcu'];
 for(const f of FIELDS)Object.defineProperty(D,f,{get:()=>st[f],set:v=>{ st[f]=v; },enumerable:true});

@@ -33,6 +33,10 @@ const PROFILES={A320N:Object.assign({},AC),
   A21N:Object.assign({},AC,{id:'A21N',name:'A321neo',engine:'CFM LEAP-1A32',S:122.4,len:44.51,oew:50300,mtow:97000,mlw:79200,mzfw:75600,fuelCap:26000,
     thrust:143050,cd0:0.0182,clmax:1.36,tailstrike:9.7,wheelbase:16.91,pax:206,deckZ:-4.27,
     confs:[['0',0,0,0,0,0,999],['1',18,0,0.10,0.35,0.006,235],['1+F',18,10,0.38,0.74,0.015,225],['2',22,14,0.58,0.95,0.025,215],['3',22,21,0.78,1.15,0.037,195],['FULL',27,34,1.02,1.45,0.060,190]]}),
+  // Airbus A330-300 (RR Trent 772B). Same flight deck family as the A320 (deck moved by deckY/deckZ)
+  A333:Object.assign({},AC,{id:'A333',name:'A330-300',engine:'RR Trent 772B',S:361.6,span:60.3,len:63.69,oew:129400,mtow:242000,mlw:187000,mzfw:175000,fuelCap:109000,
+    thrust:316000,vmo:330,mmo:0.86,ceiling:41450,cd0:0.0168,e:0.82,cla:5.5,cl0:0.22,clmax:1.36,gearH:5.4,eyeH:6.7,tailstrike:9.5,wheelbase:25.6,pax:300,deckZ:-6.613,deckY:0.808,
+    confs:[['0',0,0,0,0,0,999],['1',20,0,0.12,0.35,0.006,240],['1+F',20,8,0.36,0.72,0.014,215],['2',23,14,0.56,0.92,0.024,196],['3',23,22,0.76,1.12,0.036,186],['FULL',23,32,1.0,1.40,0.058,180]]}),
   // Boeing 777-300ER (GE90-115B). Seven flap detents UP, 1, 5, 15, 20, 25, 30
   B77W:Object.assign({},AC,{id:'B77W',name:'777-300ER',maker:'Boeing',engine:'GE90-115B',S:436.8,span:64.8,len:73.86,oew:167800,mtow:351500,mlw:251300,mzfw:237700,fuelCap:145500,
     thrust:513000,vmo:330,mmo:0.89,ceiling:43100,cd0:0.0165,e:0.82,cla:5.5,cl0:0.22,clmax:1.36,gearH:5.0,eyeH:8.2,tailstrike:8.5,wheelbase:31.22,pax:396,deckZ:0,
