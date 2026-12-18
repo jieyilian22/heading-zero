@@ -183,7 +183,7 @@ window.addEventListener('keydown',e=>{
     
     case 'KeyT':{ const st=[1,4,16,64]; const i=st.findIndex(x=>x>(S.rateReq||1)+0.01); setRate(i<0?1:st[i]); break; }
     case 'KeyC':setView(nextView());break;
-    case 'Digit1':case 'Digit2':S._looked=1;case 'Digit3':case 'Digit4':case 'Digit5': if(view!=='cockpit')setView('cockpit'); Object.assign(head,(FS.fgDeck&&FS.fgDeck.active?(FS.fgDeck.presets||DPRESETS):PRESETS)[+e.code.slice(-1)]); break;
+    case 'Digit1':case 'Digit2':S._looked=1;case 'Digit3':case 'Digit4':case 'Digit5': if(view!=='cockpit')setView('cockpit'); Object.assign(head,(FS.fgDeck&&FS.fgDeck.active?(FS.fgDeck.presets||DPRESETS):PRESETS)[+e.code.slice(-1)]); if(e.code==='Digit2')hlAim(); break;
     case 'Tab':$('flow').style.display=$('flow').style.display==='block'?'none':'block';break;
     case 'KeyH': if($('report').style.display==='grid')break; qrcShow(qrcPhase()); break;
     case 'KeyL': if(opt.mode==='kids'&&S.kid&&S.kid.ph==='fly'){ kidLand(); break; } lmLabelsOn=!lmLabelsOn; toast('Landmark labels '+(lmLabelsOn?'on':'off')); break;
@@ -297,7 +297,7 @@ canvasEl.addEventListener('wheel',e=>{
   if(h&&h.def.wheel){ h.def.wheel(d*(e.shiftKey?10:1)); FS.audio.click(); showTip(e,h); return; }
   if(view==='cockpit')head.fov=clamp(head.fov-d*4,20,85); else chase.dist=clamp(chase.dist*(d>0?0.9:1.1),20,400);
 },{passive:false});
-function showTip(e,h){ const t=$('tip'); const v=h.def.value?h.def.value():''; t.innerHTML='<b>'+esc(h.def.name||'')+'</b>'+(v?'<span>'+esc(v)+'</span>':'')+(h.def.hint?'<i>'+esc(h.def.hint)+'</i>':'')+(opt.mode!=='study'&&FS.learn.explain(h.def.name)?'<p class="learn">'+esc(FS.learn.explain(h.def.name))+'</p>':''); FS.learn.lastHover=h.def.name||''; t.style.display='block'; const tw=t.offsetWidth, th=t.offsetHeight; let x=e.clientX+16, y=e.clientY+16;
+function showTip(e,h){ const t=$('tip'); const v=h.def.value?h.def.value():''; t.innerHTML='<b>'+esc(ctlName(h.def.name||''))+'</b>'+(v?'<span>'+esc(v)+'</span>':'')+(h.def.hint?'<i>'+esc(h.def.hint)+'</i>':'')+(opt.mode!=='study'&&FS.learn.explain(h.def.name)?'<p class="learn">'+esc(FS.learn.explain(h.def.name))+'</p>':''); FS.learn.lastHover=h.def.name||''; t.style.display='block'; const tw=t.offsetWidth, th=t.offsetHeight; let x=e.clientX+16, y=e.clientY+16;
   if(x+tw>innerWidth-8)x=e.clientX-16-tw; if(y+th>innerHeight-8)y=e.clientY-16-th;
   // keep clear of the on-screen controls on the right
   const fp=$('flyPad'), r=fp&&fp.offsetParent?fp.getBoundingClientRect():null; if(r&&x<r.right&&x+tw>r.left-8&&y<r.bottom&&y+th>r.top)x=r.left-12-tw;
@@ -325,8 +325,32 @@ function statusLine(){
   $('status').innerHTML=`<b>${opt.mode==='study'?'EXPERT':opt.mode==='kids'?'EXPLORE':'CASUAL'}</b> ${S.fms.from.icao}→${S.fms.to.icao} · IAS <b>${Math.round(d.ias)}</b> · ALT <b>${Math.round(S.alt/FT/10)*10}</b> · HDG <b>${String(Math.round(a.hdg)).padStart(3,'0')}</b> · VS <b>${Math.round(d.vs/10)*10}</b><br>${S.ap.athr||'–'} | ${S.ap.vert||'–'} | ${S.ap.lat||'–'} | ${sim.apEngaged()?'AP1':'AP off'}${S.timeAccel>1?' · ×'+S.timeAccel:''} · ${Math.round(d.togo||0)} NM to go`;
 }
 function warnbar(){ const out=[]; const g=S.warn.gpws; if(g)out.push(`<div>${g}</div>`); for(const w of S.warn.list.slice(0,3))out.push(`<div class="${w.lvl===3?'':'am'}">${esc(w.txt+(w.sub?' '+w.sub:''))}</div>`); if(S.d&&S.d.stalled&&opt.mode==='casual')out.push('<div>STALL</div>'); $('warnbar').innerHTML=view==='cockpit'?(g?`<div>${g}</div>`:''):out.join(''); }
+// aircraft-specific names: Boeing has an MCP with APP, Airbus an FCU with APPR
+const isBoe=()=>sim.AC.maker==='Boeing';
+const BNAME={'APPR':'APP','AP 1':'A/P CMD','AP 2':'A/P CMD R','A/THR':'A/T ARM','Sidestick':'Control column','Altitude knob':'Altitude knob','MASTER':'MASTER'};
+function ctlName(n){ return isBoe()&&BNAME[n]?BNAME[n]:n; }
+function apPanel(){ return isBoe()?'MCP':'FCU'; }
+// pulsing ring on the real cockpit button that the step tip asks for (tap the ring to press it)
+let hlWant=null;
+function hlMesh(name){ const C=FS.cockpit; if(!C)return null; for(const o of C.clickables){ const d=o.userData.ctl; if(d&&d.name===name)return o; } return null; }
+const _hb=new THREE.Box3(), _hv=new THREE.Vector3();
+function hlTick(){ const el=$('ctlHL'), ar=$('ctlHLa'); if(!el)return; let m=null;
+  if(hlWant&&state==='flight'&&view==='cockpit')m=hlMesh(hlWant);
+  if(!m){ el.style.display='none'; ar.style.display='none'; return; }
+  _hb.setFromObject(m); _hb.getCenter(_hv); const c=_hv.clone().project(camera); const sz=_hb.getSize(new THREE.Vector3());
+  const r=Math.max(26,Math.min(70,sz.length()/Math.max(0.05,camera.position.distanceTo(_hv))*innerHeight/(2*Math.tan(camera.fov*Math.PI/360))*0.8));
+  const x=(c.x+1)/2*innerWidth, y=(1-c.y)/2*innerHeight, on=c.z<1&&x>20&&x<innerWidth-20&&y>60&&y<innerHeight-20;
+  const lab=ctlName(hlWant);
+  if(on){ el.style.display='block'; ar.style.display='none'; el.style.left=x+'px'; el.style.top=y+'px'; el.style.width=el.style.height=(2*r)+'px'; el.querySelector('span').textContent=lab; el._m=m; }
+  else { el.style.display='none'; ar.style.display='block'; let dx=c.x, dy=c.y; if(c.z>1){dx=-dx;dy=-dy;} const k=0.86/Math.max(Math.abs(dx),Math.abs(dy),1e-3); const ex=(dx*k+1)/2*innerWidth, ey=(1-dy*k)/2*innerHeight;
+    ar.style.left=Math.max(70,Math.min(innerWidth-70,ex))+'px'; ar.style.top=Math.max(90,Math.min(innerHeight-60,ey))+'px'; ar.querySelector('i').style.transform='rotate('+Math.atan2(-dy,dx)+'rad)'; ar.querySelector('span').textContent=lab+' (press 2)'; }
+}
+// key 2 looks at the autopilot panel; with a step tip showing, it centres on the button the tip names
+function hlAim(){ const m=hlWant&&hlMesh(hlWant), A=W.aircraft; if(!m||!A)return; A.updateMatrixWorld(true); _hb.setFromObject(m); _hb.getCenter(_hv);
+  const d=_hv.clone().sub(camera.position).applyQuaternion(A.quaternion.clone().invert()); head.yaw=Math.atan2(d.x,-d.z)/DEG; head.pitch=Math.atan2(d.y,Math.hypot(d.x,d.z))/DEG; }
+function hlClick(){ const el=$('ctlHL'), m=el&&el._m, d=m&&m.userData.ctl; if(d&&d.click){ d.click(); FS.audio&&FS.audio.click&&FS.audio.click(); } }
 function helper(){
-  const el=$('helper'); if(state!=='flight'){el.style.display='none';return;}
+  const el=$('helper'); hlWant=null; if(state!=='flight'){el.style.display='none';return;}
   const d=S.d,f=S.fms; const ra=d.ra/FT; let m='';
   const k=s=>`<kbd>${s}</kbd>`;
   if(opt.mode==='study'){ let b=''; if(S.onGround&&!S.airborneOnce){ if(!S.eng.every(g=>g.state==='run'))b=`Engines are off (cold and dark). Open the checklist with ${k('Tab')} and follow it, or pick Runway, ready in the menu`; else if(S.ctl.pbrk&&S.ctl.thr[0]>0.3)b=`Parking brake is ON: press ${k('P')}`; else if(S.ctl.thr[0]<0.3&&!S.ctl.pbrk)b=`Tap ${k('W')} twice for FLX/MCT thrust (three times for TOGA)`; else if(d.ias>(f.vr||140)-3&&S.ctl.sy<0.2)b=`Rotate: hold ${k('↓')}`; } el.innerHTML=b; el.style.display=b?'block':'none'; return; }
@@ -336,9 +360,9 @@ function helper(){
   else if(!S.onGround&&S.ap.lvrClb)m=`LVR CLB: pull thrust back to the CL detent with ${k('S')}`;
   else if(!S.onGround&&!sim.apEngaged()&&f.phase==='CLIMB'&&ra>1000)m=`Engage the autopilot ${k('A')}. Retract flaps ${k('V')} as speed passes F and S`;
   else if(f.phase==='CLIMB'&&S.ctl.flapLever>0&&d.ias>(d.V.S||200))m=`Flaps up ${k('V')}`;
-  else if(f.phase==='CRUISE')m=`Cruising. ${k('T')} speeds up time. Descent starts automatically near T/D, or set a lower altitude on the FCU and click the ALT knob`;
-  else if(f.phase==='DESCENT')m=`Descending. Arm the approach: click APPR on the glareshield (FCU)`;
-  else if(f.phase==='APPROACH'&&!S.onGround){ if(!S.fcu.appr)m=`Click APPR on the FCU to capture the localiser and glideslope. Fly through the magenta rings`; else if(S.ctl.flapLever<sim.flapL(2)&&d.togo<14)m=`Flaps ${k('F')} as speed reduces (F speed shown on the tape)`; else if(!S.ctl.gear&&d.togo<8)m=`Gear down ${k('G')}`; else if(S.ctl.flapLever<sim.flapMax()&&d.togo<6)m=`Flaps ${sim.flapName(sim.flapMax())} ${k('F')}, arm spoilers ${k('J')}`; else if(ra<60&&ra>2)m=sim.apEngaged()?'Autoland: hands off, idle thrust follows "RETARD"':`Flare: ease back ${k('↓')}, thrust idle ${k('S')}`; else m=sim.apEngaged()?'Autopilot is flying the ILS. Watch the PFD':`Keep the diamonds centred, aim for the PAPI showing two red, two white`; }
+  else if(f.phase==='CRUISE')m=`Cruising. ${k('T')} speeds up time. Descent starts automatically near T/D, or set a lower altitude on the ${apPanel()} (the autopilot panel under the windscreen) and click the altitude knob`;
+  else if(f.phase==='DESCENT'){ hlWant='APPR'; m=`Descending. Arm the approach: click ${ctlName('APPR')} on the ${apPanel()}, the autopilot panel under the windscreen (it glows; press ${k('2')} to look at it)`; }
+  else if(f.phase==='APPROACH'&&!S.onGround){ if(!S.fcu.appr){ hlWant='APPR'; m=`Click ${ctlName('APPR')} on the ${apPanel()} (autopilot panel under the windscreen, it glows; ${k('2')} looks at it) to capture the localiser and glideslope`; } else if(S.ctl.flapLever<sim.flapL(2)&&d.togo<14)m=`Flaps ${k('F')} as speed reduces (F speed shown on the tape)`; else if(!S.ctl.gear&&d.togo<8)m=`Gear down ${k('G')}`; else if(S.ctl.flapLever<sim.flapMax()&&d.togo<6)m=`Flaps ${sim.flapName(sim.flapMax())} ${k('F')}, arm spoilers ${k('J')}`; else if(ra<60&&ra>2)m=sim.apEngaged()?'Autoland: hands off, idle thrust follows "RETARD"':`Flare: ease back ${k('↓')}, thrust idle ${k('S')}`; else m=sim.apEngaged()?'Autopilot is flying the ILS. Watch the PFD':`Keep the diamonds centred, aim for the PAPI showing two red, two white`; }
   else if(S.onGround&&S.airborneOnce)m=`Reverse ${k('U')} and brakes ${k('Space')} until stopped`;
   el.innerHTML=m; el.style.display=m?'block':'none';
 }
@@ -417,7 +441,7 @@ function frame(now){
   if(state!=='menu'){ statusLine(); warnbar(); helper(); if(now-(FS._flowT||0)>500){FS._flowT=now;flowPanel();} }
   if(toastT&&now-toastT>toastDur){$('toast').style.opacity=0;toastT=0;}
   FS.audio.update(dtR);
-  W.render(camera); hudDraw();
+  W.render(camera); hudDraw(); hlTick();
 }
 
 
@@ -1134,7 +1158,7 @@ function rmBind(){ const vp=$('rmVp'); let drag=null, moved=0;
 function boot(){
   if(!window.THREE){ $('loading').textContent='Could not load the 3D library. Check your connection and reload.'; return; }
   FS.terrain.initP=FS.terrain.init(); FS.terrain.initP.then(()=>{ if(state==='menu')preview(); });
-  W.init(canvasEl); FS.nav&&FS.nav.init(); FS.gauges&&FS.gauges.init(); camera=new THREE.PerspectiveCamera(60,window.innerWidth/window.innerHeight,0.02,600000); FS.camera=camera;
+  W.init(canvasEl); FS.nav&&FS.nav.init(); FS.gauges&&FS.gauges.init(); camera=new THREE.PerspectiveCamera(60,window.innerWidth/window.innerHeight,0.02,600000); FS.camera=camera; $('ctlHL')&&$('ctlHL').addEventListener('click',hlClick);
   buildMenu(); preview();
   cockpitRoot=FS.cockpit.build(); W.aircraft.add(cockpitRoot); cockpitRoot.position.set(0,1.0,-14.8);
   $('loading').style.display='none';

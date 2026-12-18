@@ -71,7 +71,7 @@ function applySky(force){ if(!sky)return; const T=FS.tod, tm=W.time; tm.last=per
   const U=sky.material.uniforms; U.top.value.setRGB(...lk.top); U.hor.value.setRGB(...lk.hor); U.sunC.value.setRGB(...(night?[0.13,0.2,0.33]:lk.sunC));
   scene.fog.color.setRGB(...lk.fog);
   if(W.cz){ renderer.setClearColor(0x000000,0); FS.cz.setSky(tm.ms,st,lk); } else renderer.setClearColor(_c1.setRGB(...lk.fog),1);
-  sun.intensity=lk.sun; sun.color.setRGB(...lk.sunC); hemi.intensity=lk.hemi; amb.intensity=lk.amb;
+  sun.intensity=lk.sun; sun.color.setRGB(...lk.sunC); hemi.intensity=lk.hemi; amb.intensity=lk.amb; FS.fgPlane&&FS.fgPlane.setLight&&FS.fgPlane.setLight(lk.sun);
   // light on the plane: the sun, or the moon (or a high soft light) once the sun is down
   let el=st.el, az=st.az; if(el<-4){ if(st.moon&&st.moon.el>8){ el=st.moon.el; az=st.moon.az; } else { el=35; az=200; } } else el=Math.max(2,el);
   const e=el*DEG,a=az*DEG; W.sunDir=new THREE.Vector3(Math.sin(a)*Math.cos(e),Math.sin(e),-Math.cos(a)*Math.cos(e));

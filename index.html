@@ -432,6 +432,7 @@ body.tutdim #hud::before{content:"";position:absolute;inset:0;background:rgba(0,
 #spotRing{position:absolute;width:86px;height:86px;border:4px solid #ffd23f;border-radius:50%;display:none;pointer-events:none;z-index:9;animation:spotg 1.1s infinite;transform:translate(-50%,-50%)}#spotRing.off{border:0;width:auto;height:auto;font-size:54px;color:#ffd23f;animation:none;text-shadow:0 0 8px #000}
 #tut{z-index:9}#tut .why{font-size:13px;color:#cfe3ee;margin:-4px 0 10px}#tut .why summary{cursor:pointer;color:var(--c)}
 #helper{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);background:rgba(6,30,40,.88);border:1px solid var(--c);border-radius:6px;padding:9px 16px;font-size:15px;max-width:min(680px,92vw);text-align:center;display:none}
+#ctlHL{position:fixed;display:none;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #ffd24a;box-shadow:0 0 14px #ffb300,inset 0 0 10px rgba(255,190,0,.5);cursor:pointer;z-index:15;animation:hlp 1.1s ease-in-out infinite}#ctlHL span{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-6px);background:rgba(20,14,0,.88);color:#ffd24a;border:1px solid #ffd24a;border-radius:3px;padding:1px 7px;font:700 12px "B612 Mono",monospace;white-space:nowrap}@keyframes hlp{0%,100%{opacity:1;scale:1}50%{opacity:.55;scale:1.18}}#ctlHLa{position:fixed;display:none;transform:translate(-50%,-50%);z-index:15;pointer-events:none;text-align:center;color:#ffd24a;font:700 12px "B612 Mono",monospace;text-shadow:0 0 6px #000}#ctlHLa i{display:block;font-style:normal;font-size:30px;line-height:1;animation:hlp 1.1s ease-in-out infinite}#ctlHLa span{white-space:nowrap;background:rgba(20,14,0,.88);border:1px solid #ffd24a;border-radius:3px;padding:1px 7px}
 #helper kbd,.kbd{background:#1d262e;border:1px solid #3a4652;border-radius:4px;padding:0 6px;font-family:"B612 Mono",monospace;font-size:13px}
 #minis{position:absolute;bottom:10px;left:10px;display:none;gap:6px}
 #minis canvas{width:min(23vw,250px);height:min(23vw,250px);border:1px solid #222;border-radius:4px;background:#000}
@@ -613,6 +614,7 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
   <div id="toast"></div>
   <div id="warnbar"></div>
   <div id="helper"></div>
+  <div id="ctlHL" title="Click to press"><span></span></div><div id="ctlHLa"><i>➜</i><span></span></div>
   <div id="minis"><canvas id="mPFD" width="400" height="400"></canvas><canvas id="mND" width="400" height="400"></canvas><canvas id="mEWD" width="400" height="400"></canvas></div>
   <div id="flow"></div>
   <div id="dials"></div>

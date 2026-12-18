@@ -28,7 +28,7 @@ async function loadGeo(T){ const b=T.base||BASE;
     else if(e.tex==='engine-leap1a.png') m=new THREE.MeshStandardMaterial({map,roughness:0.38,metalness:0.35});
     else if(map) m=new THREE.MeshStandardMaterial({map,roughness:T.base?0.55:0.5,metalness:T.base?0.06:0.2});
     else m=new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(...e.rgb),roughness:0.4,metalness:0.6});
-    if(e.two)m.side=THREE.DoubleSide; cache[key]=m; P.mats.push(m); return m; }
+    if(e.two)m.side=THREE.DoubleSide; soft(m); cache[key]=m; P.mats.push(m); return m; }
   for(const e of j.parts){
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(bin,e.p,e.nv*3),3));
@@ -83,11 +83,21 @@ async function addLivery(root,j,bin,LV){
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     const t=new THREE.CanvasTexture(art); t.encoding=THREE.sRGBEncoding; t.anisotropy=8; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
     const m=new THREE.MeshPhysicalMaterial({map:t,transparent:true,depthWrite:false,roughness:0.34,metalness:0,clearcoat:0.8,clearcoatRoughness:0.18,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-    P.mats.push(m); if(P._rt){ m.envMap=P._rt.texture; m.envMapIntensity=0.8; }
+    soft(m); P.mats.push(m); if(P._rt){ m.envMap=P._rt.texture; m.envMapIntensity=P.ENV; }
     const mesh=new THREE.Mesh(g,m); mesh.receiveShadow=true; mesh.renderOrder=2; mesh.userData.kind='liv'; mesh.name='hzLivery'; root.add(mesh); };
   const T=LV.title; shell(T,false,0.4,0,titleArt(T.z[1]-T.z[0],T.y[1]-T.y[0]));
   const F=LV.fin; shell(F,!!LV.finAll,0.2,0.9,finArt(F)); }
 // cockpit view hides the fuselage skin and windscreen (wings and engines stay visible from the side windows)
+// exterior exposure: white paint under sun + sky + reflections went past 1.0 and clipped flat white.
+// The plane's own materials get a lower exposure and a soft knee that rolls highlights off smoothly.
+P.EXPO=0.72; P.KNEE=0.6; P.ENV=0.5;
+const UEXPO={value:P.EXPO}, UKNEE={value:P.KNEE};
+// full exposure in low light (night/dusk stay as they were), lower in bright sun
+P.setLight=function(sun){ const k=Math.min(1,Math.max(0,(sun-0.3)/0.6)); UEXPO.value=1+(P.EXPO-1)*k; };
+function soft(m){ m.onBeforeCompile=sh=>{ sh.uniforms.uExpo=UEXPO; sh.uniforms.uKnee=UKNEE;
+  sh.fragmentShader='uniform float uExpo; uniform float uKnee;\n'+sh.fragmentShader.replace('#include <tonemapping_fragment>',
+  '#include <tonemapping_fragment>\n{ vec3 c=gl_FragColor.rgb*uExpo; float mx=max(max(c.r,c.g),c.b); if(mx>uKnee){ float w=1.0-uKnee; float n=uKnee+w*(1.0-exp(-(mx-uKnee)/w)); c*=n/mx; } gl_FragColor.rgb=c; }'); };
+  m.customProgramCacheKey=()=>'hzsoft'; }
 P.setExterior=function(g,ext){ g.traverse(o=>{ if(o.isMesh&&(o.userData.kind==='liv'||o.userData.kind==='glass'||o.userData.kind==='int'))o.visible=ext; }); };
 P.animate=function(g,gp,n1L,n1R,dt){ for(const c of g.children){ const a=c.userData.anim; if(!a)continue;
   if(a==='gL'){ c.rotation.z=(1-gp)*Math.PI/2*0.97; c.visible=gp>0.02; }
@@ -100,5 +110,5 @@ P.envFor=function(renderer,top,hor,ground){
   const gr=g.createLinearGradient(0,0,0,128); gr.addColorStop(0,hx(top)); gr.addColorStop(0.47,hx(hor)); gr.addColorStop(0.5,hx(hor)); gr.addColorStop(0.53,hx(new THREE.Color(hor).lerp(new THREE.Color(ground),0.6))); gr.addColorStop(1,hx(ground)); g.fillStyle=gr; g.fillRect(0,0,256,128);
   const t=new THREE.CanvasTexture(c); t.mapping=THREE.EquirectangularReflectionMapping; t.encoding=THREE.sRGBEncoding;
   const pm=new THREE.PMREMGenerator(renderer); const rt=pm.fromEquirectangular(t); pm.dispose(); t.dispose();
-  if(P._rt)P._rt.dispose(); P._rt=rt; for(const mm of P.mats){ mm.envMap=rt.texture; if(mm.envMapIntensity===1)mm.envMapIntensity=0.8; mm.needsUpdate=true; } return rt.texture; };
+  if(P._rt)P._rt.dispose(); P._rt=rt; for(const mm of P.mats){ mm.envMap=rt.texture; if(mm.envMapIntensity===1||mm.envMapIntensity===0.8)mm.envMapIntensity=P.ENV; mm.needsUpdate=true; } return rt.texture; };
 })();
