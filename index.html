@@ -355,8 +355,8 @@ body.simple:not(.showadv) .row{grid-template-columns:1fr}
 #rateBox{display:flex;align-items:center;gap:3px;background:rgba(10,13,16,.6);border-radius:8px;padding:0 4px 0 8px}#rateBox .rl{font-size:12px;color:var(--dim);margin-right:3px}#rateBox{padding:4px 10px}#rateSl{width:130px;accent-color:#4fc3f7;cursor:pointer}#rateVal{min-width:38px;font-variant-numeric:tabular-nums;font-weight:600;font-size:13px}
 #status{position:absolute;top:10px;left:10px;background:rgba(10,13,16,.78);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-family:"B612 Mono",monospace;font-size:12.5px;line-height:1.5;color:var(--dim)}
 #status b{color:var(--g);font-weight:400}
-#tip{position:fixed;pointer-events:none;background:rgba(0,0,0,.9);border:1px solid var(--c);border-radius:5px;padding:6px 9px;font-size:13px;max-width:320px;display:none;z-index:20}
-#tip b{color:var(--c);display:block}#tip i{color:var(--dim);font-style:normal;font-size:12px;display:block}#tip span{color:var(--g)}
+#tip{position:fixed;pointer-events:none;background:rgba(4,12,6,.88);border:1px solid rgba(182,255,77,.55);border-radius:2px;padding:8px 11px;font-size:13px;max-width:320px;display:none;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.5);backdrop-filter:blur(3px)}
+#tip b{color:#b6ff4d;display:block;font:14px "Share Tech Mono",monospace;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 0 6px rgba(182,255,77,.6)}#tip i{color:var(--dim);font-style:normal;font-size:12px;display:block}#tip span{color:var(--g)}
 #lmLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lm{position:absolute;transform:translate(-50%,-100%);font-size:12.5px;color:#fff;background:rgba(8,12,18,.72);border:1px solid rgba(255,255,255,.25);border-radius:5px;padding:3px 7px;white-space:nowrap}
 .lm::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:14px;background:rgba(255,255,255,.6)}
@@ -414,10 +414,18 @@ body.tut #helper{display:none!important}
 body.kidsfly #miniMap{width:230px;height:230px}
 body.kidsfly #navGuide{top:auto;bottom:20px}
 body.tut #navGuide{top:auto;bottom:70px}
-#flyPad{position:absolute;right:12px;bottom:12px;display:none;flex-direction:column;gap:8px;pointer-events:auto;width:212px}body.flypad #flyPad{display:flex}body.flypad.cockpitv #flyPad{opacity:.92}
-.fpg{display:flex;flex-wrap:wrap;gap:6px;background:rgba(8,14,20,.78);border:1px solid var(--line);border-radius:10px;padding:7px}.fpg span{width:100%;font-size:12px;color:var(--dim);font-family:"B612 Mono",monospace}
-#flyPad button{flex:1;min-height:40px;border-radius:8px;border:1px solid #4a5a68;background:#1a2530;color:#fff;font-weight:700;font-size:13px;cursor:pointer;touch-action:none;user-select:none}#flyPad button.on{background:#2e6d93}#flyPad button.lit{background:#1fae4b;border-color:#5ff08a}
-.fpstick{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,44px);gap:4px;background:rgba(8,14,20,.78);border:1px solid var(--line);border-radius:10px;padding:7px}#fpUp{grid-column:2;grid-row:1}#fpLeft{grid-column:1;grid-row:2}#fpRight{grid-column:3;grid-row:2}#fpDown{grid-column:2;grid-row:3}
+#flyPad{position:absolute;right:14px;bottom:14px;display:none;flex-direction:column;gap:10px;pointer-events:auto;width:232px;font-family:"Share Tech Mono",monospace}body.flypad #flyPad{display:flex}
+/* in-flight controls: green phosphor HUD keys, same language as the Explore keys and the main-menu terminals */
+.fpg{display:flex;flex-wrap:wrap;gap:8px 8px;background:none;border:0;padding:0}
+.fpg span{width:100%;font:13px/1 "Share Tech Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:#b6ff4d;text-shadow:0 0 6px rgba(182,255,77,.75);padding:5px 6px 4px;background:linear-gradient(90deg,rgba(3,9,5,.85),rgba(3,9,5,.55));border-left:2px solid #b6ff4d}
+#flyPad button{position:relative;flex:1;min-height:38px;border-radius:2px;border:1px solid rgba(182,255,77,.55);background:rgba(3,9,5,.82);color:#b6ff4d;font:14px/1 "Share Tech Mono",monospace;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 0 6px rgba(182,255,77,.8);box-shadow:inset 0 0 12px rgba(182,255,77,.08);backdrop-filter:blur(2px);cursor:pointer;touch-action:none;user-select:none;padding:0 8px}
+#flyPad button::before,#flyPad button::after{content:"";position:absolute;width:7px;height:7px;border:2px solid #b6ff4d;pointer-events:none}
+#flyPad button::before{left:-3px;top:-3px;border-right:0;border-bottom:0}#flyPad button::after{right:-3px;bottom:-3px;border-left:0;border-top:0}
+#flyPad button kbd{font:inherit;opacity:.6;margin-right:6px}
+#flyPad button:hover{background:rgba(182,255,77,.12)}#flyPad button:active,#flyPad button.on{background:rgba(182,255,77,.25);color:#eaffc8}
+#flyPad button.lit{background:#b6ff4d;color:#06120a;text-shadow:none;box-shadow:0 0 14px rgba(182,255,77,.55)}#flyPad button.lit kbd{opacity:.7}
+.fpstick{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,44px);gap:6px;background:none;border:0;padding:0}#fpUp{grid-column:2;grid-row:1}#fpLeft{grid-column:1;grid-row:2}#fpRight{grid-column:3;grid-row:2}#fpDown{grid-column:2;grid-row:3}
+@media(hover:hover) and (pointer:fine){.fpstick{display:none}}
 body.flypad #minis{display:none!important}
 .spot{animation:spotg 1.1s infinite;outline:3px solid #ffd23f;outline-offset:2px}@keyframes spotg{0%,100%{box-shadow:0 0 0 0 rgba(255,210,63,.9)}50%{box-shadow:0 0 0 14px rgba(255,210,63,0)}}
 body.tutdim #hud::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.3);pointer-events:none;z-index:0}
@@ -594,7 +602,7 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
 <div id="hud">
   <div id="lmLayer"></div><div id="tut"></div>
   <div id="kidPad"><div id="kidSay"></div><button id="kGo" class="hk">TOGA [W]</button><button class="karrow hk" id="kUp">▲</button><button class="karrow hk" id="kDown">▼</button><button class="karrow hk" id="kLeft">◀</button><button class="karrow hk" id="kRight">▶</button><button id="kLand" class="hk">LAND [L]</button><button id="kFast" class="hk">SPD+ [W]</button><button id="kSlow" class="hk">SPD− [S]</button><button id="kTime" class="hk">FFWD ×1</button><div id="kSpd"></div><button id="kWheels" class="hk">GEAR [G]</button><button id="kFlaps" class="hk">FLAPS [F]</button><button id="kCam" class="hk">VIEW [C]</button></div><div id="lmFact"></div>
-  <div id="flyPad"><div class="fpg"><span id="pwrGauge">Power IDLE</span><button id="fpPwrUp">POWER ▲</button><button id="fpPwrDn">POWER ▼</button></div><div class="fpg"><span id="gearGauge">Wheels down</span><button id="fpGear">GEAR</button></div><div class="fpg"><span id="flapGauge">Flaps 1</span><button id="fpFlapDn">FLAPS +</button><button id="fpFlapUp">FLAPS −</button></div><div class="fpg"><button id="fpAP">AUTOPILOT</button><button id="fpBrk">BRAKES</button></div><div class="fpstick"><button id="fpUp" title="Nose up">▲</button><button id="fpLeft" title="Bank left">◀</button><button id="fpRight" title="Bank right">▶</button><button id="fpDown" title="Nose down">▼</button></div></div><div id="spotRing"></div>
+  <div id="flyPad"><div class="fpg"><span id="pwrGauge">Power IDLE</span><button id="fpPwrUp"><kbd>W</kbd>PWR ▲</button><button id="fpPwrDn"><kbd>S</kbd>PWR ▼</button></div><div class="fpg"><span id="gearGauge">Wheels down</span><button id="fpGear"><kbd>G</kbd>GEAR</button></div><div class="fpg"><span id="flapGauge">Flaps 1</span><button id="fpFlapDn"><kbd>F</kbd>FLAPS +</button><button id="fpFlapUp"><kbd>V</kbd>FLAPS −</button></div><div class="fpg"><button id="fpAP"><kbd>A</kbd>AUTOPILOT</button><button id="fpBrk"><kbd>␣</kbd>BRAKES</button></div><div class="fpstick"><button id="fpUp" title="Nose up">▲</button><button id="fpLeft" title="Bank left">◀</button><button id="fpRight" title="Bank right">▶</button><button id="fpDown" title="Nose down">▼</button></div></div><div id="spotRing"></div>
   <div id="status"></div><div id="navGuide"><div id="navArr">➤</div><div id="navTxt"></div></div><canvas id="miniMap" width="240" height="240"></canvas>
   <div id="todFly"><div class="tt">Time of day here</div><div class="todBox" id="todFlyBox"></div></div><div id="topbar"><span id="rateBox" title="Drag or scroll to change sim speed"><span class="rl">Speed</span><input id="rateSl" type="range" min="0" max="6" step="0.05" value="0" aria-label="Sim speed"><span id="rateVal">×1</span></span><button id="bSkip" style="display:none">Skip to descent ⏭</button><button id="bSimple" style="display:none">Show all switches</button><button id="bFF" style="display:none">⏩ Skip</button><button id="bTime" title="Change the time of day">🕑 Time</button><button id="bReset" title="Start this flight again">↺ Reset</button><button id="bView">View: Cockpit</button><button id="bFlow">Checklist</button><button id="bHelp">Controls</button><button id="bPause">Pause</button><button id="bMenu">Menu</button></div>
   <div id="toast"></div>
@@ -637,21 +645,21 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
   <div class="btns"><button class="pri" onclick="document.getElementById('help').style.display='none'">Close</button></div>
 </div></div>
 <script>window.FS={};</script>
-<script src="lib/three.min.js?v=20261218a"></script>
-<script src="title3d.js?v=20261218a"></script>
+<script src="lib/three.min.js?v=20261218b"></script>
+<script src="title3d.js?v=20261218b"></script>
 <link rel="stylesheet" href="cesium/Widgets/widgets.css">
 <script>window.CESIUM_BASE_URL="cesium/";</script>
-<script src="cesium/Cesium.js?v=20261218a"></script>
-<script src="airports.js?v=20261218a"></script><script src="tod.js?v=20261218a"></script>
-<script src="terrain.js?v=20261218a"></script>
-<script src="sim.js?v=20261218a"></script>
-<script src="displays.js?v=20261218a"></script>
-<script src="mcdu.js?v=20261218a"></script>
-<script src="cockpit.js?v=20261218a"></script>
-<script src="landmarks.js?v=20261218a"></script><script src="suburb.js?v=20261218a"></script>
-<script src="fgplane.js?v=20261218a"></script><script src="fgdeck.js?v=20261218a"></script>
-<script src="cesiumworld.js?v=20261218a"></script><script src="world.js?v=20261218a"></script><script src="gauges.js?v=20261218a"></script>
-<script src="learn.js?v=20261218a"></script>
-<script src="nav.js?v=20261218a"></script><script src="main.js?v=20261218a"></script>
+<script src="cesium/Cesium.js?v=20261218b"></script>
+<script src="airports.js?v=20261218b"></script><script src="tod.js?v=20261218b"></script>
+<script src="terrain.js?v=20261218b"></script>
+<script src="sim.js?v=20261218b"></script>
+<script src="displays.js?v=20261218b"></script>
+<script src="mcdu.js?v=20261218b"></script>
+<script src="cockpit.js?v=20261218b"></script>
+<script src="landmarks.js?v=20261218b"></script><script src="suburb.js?v=20261218b"></script>
+<script src="fgplane.js?v=20261218b"></script><script src="fgdeck.js?v=20261218b"></script>
+<script src="cesiumworld.js?v=20261218b"></script><script src="world.js?v=20261218b"></script><script src="gauges.js?v=20261218b"></script>
+<script src="learn.js?v=20261218b"></script>
+<script src="nav.js?v=20261218b"></script><script src="main.js?v=20261218b"></script>
 </body>
 </html>

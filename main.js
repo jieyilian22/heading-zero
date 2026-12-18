@@ -295,7 +295,11 @@ canvasEl.addEventListener('wheel',e=>{
   if(h&&h.def.wheel){ h.def.wheel(d*(e.shiftKey?10:1)); FS.audio.click(); showTip(e,h); return; }
   if(view==='cockpit')head.fov=clamp(head.fov-d*4,20,85); else chase.dist=clamp(chase.dist*(d>0?0.9:1.1),20,400);
 },{passive:false});
-function showTip(e,h){ const t=$('tip'); const v=h.def.value?h.def.value():''; t.innerHTML='<b>'+esc(h.def.name||'')+'</b>'+(v?'<span>'+esc(v)+'</span>':'')+(h.def.hint?'<i>'+esc(h.def.hint)+'</i>':'')+(opt.mode!=='study'&&FS.learn.explain(h.def.name)?'<p class="learn">'+esc(FS.learn.explain(h.def.name))+'</p>':''); FS.learn.lastHover=h.def.name||''; t.style.display='block'; t.style.left=Math.min(window.innerWidth-330,e.clientX+16)+'px'; t.style.top=(e.clientY+16)+'px'; }
+function showTip(e,h){ const t=$('tip'); const v=h.def.value?h.def.value():''; t.innerHTML='<b>'+esc(h.def.name||'')+'</b>'+(v?'<span>'+esc(v)+'</span>':'')+(h.def.hint?'<i>'+esc(h.def.hint)+'</i>':'')+(opt.mode!=='study'&&FS.learn.explain(h.def.name)?'<p class="learn">'+esc(FS.learn.explain(h.def.name))+'</p>':''); FS.learn.lastHover=h.def.name||''; t.style.display='block'; const tw=t.offsetWidth, th=t.offsetHeight; let x=e.clientX+16, y=e.clientY+16;
+  if(x+tw>innerWidth-8)x=e.clientX-16-tw; if(y+th>innerHeight-8)y=e.clientY-16-th;
+  // keep clear of the on-screen controls on the right
+  const fp=$('flyPad'), r=fp&&fp.offsetParent?fp.getBoundingClientRect():null; if(r&&x<r.right&&x+tw>r.left-8&&y<r.bottom&&y+th>r.top)x=r.left-12-tw;
+  t.style.left=Math.max(8,x)+'px'; t.style.top=Math.max(8,y)+'px'; }
 function hideTip(){ $('tip').style.display='none'; }
 
 /* ---------------- overlays ---------------- */
