@@ -45,7 +45,12 @@ const PROFILES={A320N:Object.assign({},AC),
   B789:Object.assign({},AC,{id:'B789',name:'787-9',maker:'Boeing',engine:'GEnx-1B74/75',S:360.5,span:60.12,len:62.81,oew:128850,mtow:254011,mlw:192777,mzfw:181437,fuelCap:101400,
     thrust:330000,vmo:360,mmo:0.90,ceiling:43100,cd0:0.0158,e:0.83,cla:5.6,cl0:0.22,clmax:1.38,gearH:4.2,eyeH:6.5,tailstrike:9.5,wheelbase:25.98,pax:296,deckZ:0,
     confs:[['UP',0,0,0,0,0,999],['1',20,0,0.12,0.33,0.005,250],['5',20,5,0.32,0.62,0.012,230],['15',20,15,0.55,0.92,0.024,200],['20',27,20,0.72,1.10,0.034,190],['25',27,25,0.86,1.26,0.046,175],['30',27,30,0.98,1.40,0.058,170]],
-    leverToConf:[0,1,2,3,4,5,6],abLever:[0,2,3,4,6]})};
+    leverToConf:[0,1,2,3,4,5,6],abLever:[0,2,3,4,6]}),
+  // Boeing 737-800 (CFM56-7B26). Flap detents UP, 1, 2, 5, 10, 15, 25, 30, 40
+  B738:Object.assign({},AC,{id:'B738',name:'737-800',maker:'Boeing',engine:'CFM56-7B26',S:124.6,span:35.79,len:39.47,oew:41413,mtow:79010,mlw:66361,mzfw:62732,fuelCap:20894,
+    thrust:117000,vmo:340,mmo:0.82,ceiling:41000,cd0:0.0185,e:0.80,cla:5.4,cl0:0.22,clmax:1.36,gearH:3.0,eyeH:5.2,tailstrike:11,wheelbase:15.6,pax:189,deckZ:0,
+    confs:[['UP',0,0,0,0,0,999],['1',18,1,0.10,0.30,0.004,250],['2',18,2,0.14,0.36,0.006,250],['5',18,5,0.24,0.52,0.010,250],['10',18,10,0.40,0.72,0.016,210],['15',18,15,0.52,0.88,0.022,200],['25',25,25,0.74,1.12,0.036,190],['30',25,30,0.86,1.26,0.046,175],['40',25,40,1.0,1.40,0.060,162]],
+    leverToConf:[0,1,2,3,4,5,6,7,8],abLever:[0,3,5,6,7]})};
 for(const p of Object.values(PROFILES))p.ar=p.span*p.span/p.S;
 // flap lever helpers: Airbus-style stage n (0 up .. 4 landing) -> this type's lever stop, last stop, stop name
 function flapL(n){ return (AC.abLever||[0,1,2,3,4])[n]; }

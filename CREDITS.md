@@ -41,3 +41,6 @@ Heading Zero is open source under the GNU General Public License, version 2 or l
 - A330-300: exterior (Trent 772B) from the FlightGear Airbus A330 by JMaverick16 and contributors
   (https://github.com/JMaverick16/Airbus_A330), GPL-2.0, plain white livery. Its flight deck is the A320-family deck the
   FlightGear A330 also uses. Licence: models/fg-a330/LICENSE-GPL2.txt
+- 737-800: exterior (CFM56-7B) and flight deck from the FlightGear Boeing 737-800YV by YV3399 and contributors
+  (https://github.com/YV3399/737-800YV), GPL-2.0. Plain white livery (house colours removed); the cockpit lining is
+  recoloured a little darker. Licences: models/fg-b738/LICENSE-GPL2.txt, models/fg-b737deck/LICENSE-GPL2.txt
