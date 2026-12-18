@@ -5,7 +5,7 @@
 (function(){
 const D=FS.fgDeck={kind:'A320',eye:new THREE.Vector3(),centre:new THREE.Vector3()};
 // one state per flight deck type; the A321neo shares the A320 deck (moved forward by AC.deckZ)
-const DECK_OF={A320N:'A320',A21N:'A320',A333:'A320',B77W:'B777',B789:'B787',B738:'B737',B748:'B747'};
+const DECK_OF={A320N:'A320',A21N:'A320',A333:'A320',B77W:'B777',B789:'B787',B738:'B737',B748:'B747',A388:'A380'};
 const ST={}; let st=null;
 const FIELDS=['ready','loading','active','group','screens','parts','mats','_p','oldClick','newClick','wired','_em','_col','fcu'];
 for(const f of FIELDS)Object.defineProperty(D,f,{get:()=>st[f],set:v=>{ st[f]=v; },enumerable:true});
@@ -69,6 +69,11 @@ const MAP4={'AP 1':'CMD_L','AP 2':'CMD_C','A/THR':'AT.toggle','APPR':'sw.app','L
 for(const [k,v] of Object.entries(MAP7))if(/^c1\./.test(v)&&!/nav-rad|vnav/.test(v))MAP4[k]=v;
 const B4BTN={LNAV:B7BTN.LNAV_Switch,VNAV:B7BTN.VNAV_Switch,FLCH:B7BTN.FLCH_Switch,HDG_HOLD:B7BTN.HDG_Switch,ALT_HOLD:B7BTN.ALT_Switch,VS:B7BTN.VS_Switch,disengage:B7BTN['AP.disengage'],
   'sw.hdgsel':B3BTN['HDG-HLD'],SPD:B3BTN.SPEED};
+// A380: FlightGear A380-omega flight deck (GPL-2.0) part names
+const MAP38={'AP 1':'ap1','AP 2':'ap2','A/THR':'a-thr','APPR':'gs','LOC':'loc','Altitude knob':'alt-sel','Heading knob':'hdg-sel','Speed knob':'spd-sel','V/S knob':'vs-sel',
+  'SPD/MACH':'spd-mach','HDG-V/S / TRK-FPA':'vs-fpa','Flight director':'fd','Flap lever':'flapselector','Landing gear lever':'lever.gear','Speed brake lever':'speed_brake',
+  'Thrust lever 1':'throttle_1','Thrust lever 2':'throttle_4','Sidestick':'sidestickL',
+  'PFD · Primary Flight Display':'pfd1.screen','ND · Navigation Display':'ND.screen','E/WD · Engine and Warning Display':'uecam.screen','SD · System Display':'lecam.screen'};
 const CFG={
   A320:{base:'models/fg-a320deck/',eye:[-0.53,0.47,-16.32],centre:[0,0.2,-16.3],map:MAP,hide:/^(hud|inop|hud_box_grid)\.png$/,centred:{}},
   B777:{base:'models/fg-b777deck/',eye:[-0.535,0.80,-28.02],centre:[0,0.4,-28.0],map:MAP7,extra:B7BTN,hide:/^$/,centred:{'Yoke':1,'Yoke.001':1,'SPEED.knob':1,'HDG.knob':1,'ALT.knob':1},
@@ -82,7 +87,10 @@ const CFG={
     mcp:{ias:['IAS.1','IAS.2','IAS.3'],hdg:['HDG.1','HDG.2','HDG.3'],vs:['VS.1','VS.2','VS.3','VS.4','VS.5','VS.ledminus'],alt:['ALT.1','ALT.2','ALT.3','ALT.4','ALT.5'],hide:/^(MACH\.|MACHknb|VS\.\dneg|CMD-A2|CMD-B2|CWS-|N1-2|SPEED-2|LVL-CHG2|L-NAV2|VOR-LOC2|APP2|HDG-HLD2|ALT-HLD2|V\/S2|LeftCtnLit|RightCtnLit|LeftFireWarnLit|RightFireWarnLit)/}},
   B747:{base:'models/fg-b748deck/',eye:[-0.537,3.91,-28.0],centre:[0,3.5,-28.5],map:MAP4,extra:B4BTN,hide:/^$/,centred:{left_yoke:1,right_yoke:1,'sw.alt':1,'sw.hdg':1,'sw.spd':1},
     presets:{1:{yaw:0,pitch:-12,fov:66},2:{yaw:10,pitch:-12,fov:34},3:{yaw:8,pitch:62,fov:72},4:{yaw:8,pitch:-55,fov:60},5:{yaw:-75,pitch:-5,fov:64}},
-    mcp:{ias:['IAS.Digit1','IAS.Digit2','IAS.Digit3'],hdg:['Hdg.Digit1','Hdg.Digit2','Hdg.Digit3'],vs:['VS.Digit1','VS.Digit2','VS.Digit3','VS.Digit4','VS.ledminus'],alt:['Alt.Digit1','Alt.Digit2','Alt.Digit3','Alt.Digit4','Alt.Digit5'],hide:/(_lit$|^Mach\.Digit|^mach\.ind|^ias\.ind)/}}};
+    mcp:{ias:['IAS.Digit1','IAS.Digit2','IAS.Digit3'],hdg:['Hdg.Digit1','Hdg.Digit2','Hdg.Digit3'],vs:['VS.Digit1','VS.Digit2','VS.Digit3','VS.Digit4','VS.ledminus'],alt:['Alt.Digit1','Alt.Digit2','Alt.Digit3','Alt.Digit4','Alt.Digit5'],hide:/(_lit$|^Mach\.Digit|^mach\.ind|^ias\.ind)/}},
+  A380:{base:'models/fg-a380deck/',eye:[-0.54,7.10,10.37],centre:[0,6.7,9.9],map:MAP38,hide:/^$/,centred:{'spd-sel':1,'hdg-sel':1,'alt-sel':1,'vs-sel':1},
+    presets:{1:{yaw:0,pitch:-10,fov:66},2:{yaw:12,pitch:-6,fov:34},3:{yaw:8,pitch:62,fov:72},4:{yaw:8,pitch:-55,fov:60},5:{yaw:-75,pitch:-5,fov:64}},
+    mcp:{ias:['w.spd'],hdg:['w.hdg'],vs:['w.vs'],alt:['w.alt'],hide:/^w\.never$/}}};
 D.use('A320N');
 function texLoad(f,base){ return new Promise(res=>{ new THREE.TextureLoader().load(base+f,t=>{ t.encoding=THREE.sRGBEncoding; t.anisotropy=8; res(t); },undefined,()=>res(null)); }); }
 async function gunzip(r){ const b=await r.arrayBuffer(), u=new Uint8Array(b,0,2); if(u[0]!==0x1f||u[1]!==0x8b)return b; /* already decoded by the server */ if(typeof DecompressionStream==='undefined')throw new Error('no DecompressionStream'); return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
@@ -149,6 +157,7 @@ D.update=function(){ if(!D.active)return; const P=D.parts, rot=(n,x,z)=>{ const 
   if(D.kind==='B787'){ upd787(P,rot,vis); night(); fcuTick(); return; }
   if(D.kind==='B737'){ upd737(P,rot,vis); night(); fcuTick(); return; }
   if(D.kind==='B747'){ upd747(P,rot,vis); night(); fcuTick(); return; }
+  if(D.kind==='A380'){ upd380(P,rot,vis); night(); fcuTick(); return; }
   rot('thr_l_body',-(S.ctl.thr[0])*0.55); rot('thr_r_body',-(S.ctl.thr[1])*0.55); rot('thr_l_button',-(S.ctl.thr[0])*0.55); rot('thr_r_button',-(S.ctl.thr[1])*0.55);
   rot('FlapsLever',S.ctl.flapLever*0.16-0.3); rot('SpdBrk',S.ctl.sb*0.6);
   const sx=S.ctl.sx||0, sy=S.ctl.sy||0; rot('sidestick_1',-sy*0.28,-sx*0.28); rot('sidestick_2',-sy*0.28,-sx*0.28);
@@ -161,7 +170,7 @@ D.update=function(){ if(!D.active)return; const P=D.parts, rot=(n,x,z)=>{ const 
 };
 // night: panels go dark, the engraved labels and lit buttons keep a soft integral-lighting glow
 function night(){
-  const nt=!!FS.night, il=S.lt&&S.lt.integ!=null?S.lt.integ:1, em=nt?il*0.07:0, col=nt?0.4:1; if(em!==D._em||col!==D._col){ D._em=em; D._col=col; for(const m of D.mats){ if(m.emissiveMap)m.emissive.setScalar(em); if(m.map)m.color.setScalar(col); else if(D.kind==='B737'||D.kind==='B747'){ if(!m.userData.base)m.userData.base=m.color.clone(); m.color.copy(m.userData.base).multiplyScalar(col); } } }
+  const nt=!!FS.night, il=S.lt&&S.lt.integ!=null?S.lt.integ:1, em=nt?il*0.07:0, col=nt?0.4:1; if(em!==D._em||col!==D._col){ D._em=em; D._col=col; for(const m of D.mats){ if(m.emissiveMap)m.emissive.setScalar(em); if(m.map)m.color.setScalar(col); else if(D.kind==='B737'||D.kind==='B747'||D.kind==='A380'){ if(!m.userData.base)m.userData.base=m.color.clone(); m.color.copy(m.userData.base).multiplyScalar(col); } } }
 }
 // 777: levers, yoke, MCP bar lights
 function upd777(P,rot,vis){ const c=S.ctl;
@@ -214,6 +223,12 @@ function upd747(P,rot,vis){ const c=S.ctl;
   vis('LNAV_lit',l==='NAV'); vis('VNAV_lit',v==='CLB'||v==='DES'); vis('FLCH_lit',/^OP /.test(v)); vis('HDG_HOLD_lit',l==='HDG'); vis('ALT_HOLD_lit',/^ALT/.test(v)); vis('VS_lit',v==='V/S'); vis('APP_lit',S.fcu.appr); vis('LOC_lit',S.fcu.loc);
   const blink=Math.floor(performance.now()/400)%2, w=S.warn.master===3&&!S.warn.silenced&&blink, ca=S.warn.master===2&&!S.warn.silencedC;
   vis('warning_lit',w); vis('warning_unlit',!w); vis('caution_lit',ca); vis('caution_unlit',!ca); }
+// A380: four thrust levers on two channels, sidesticks, flap and speed brake levers
+function upd380(P,rot,vis){ const c=S.ctl;
+  rot('throttle_1',-(c.thr[0])*0.55); rot('throttle_2',-(c.thr[0])*0.55); rot('throttle_3',-(c.thr[1])*0.55); rot('throttle_4',-(c.thr[1])*0.55);
+  rot('flapselector',(c.flapLever||0)/FS.sim.flapMax()*0.6); rot('speed_brake',(c.sb||0)*0.6);
+  const gl=P['lever.gear']; if(gl)gl.position.y=c.gear?0:0.03;
+  const sx=c.sx||0, sy=c.sy||0; rot('sidestickL',-sy*0.28,-sx*0.28); rot('sidestickR',-sy*0.28,-sx*0.28); }
 // 777 MCP windows: the FlightGear digit strips are replaced by our own read-outs (white LCD digits)
 function mcpBuild(){ const P=D.parts, FCU=D.fcu, MC=CFG[D.kind].mcp, box=(names)=>{ const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]; let n=0;
     for(const nm of names){ const m=P[nm]; if(!m)continue; n++; m.visible=false; m.updateMatrixWorld(); m.geometry.computeBoundingBox(); const b=m.geometry.boundingBox.clone(); b.min.add(m.userData.hinge.position); b.max.add(m.userData.hinge.position); for(let i=0;i<3;i++){ lo[i]=Math.min(lo[i],b.min.getComponent(i)); hi[i]=Math.max(hi[i],b.max.getComponent(i)); } } return n?{lo,hi}:null; };
@@ -223,7 +238,7 @@ function mcpBuild(){ const P=D.parts, FCU=D.fcu, MC=CFG[D.kind].mcp, box=(names)
     const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,toneMapped:false}));
     q.position.set((b.lo[0]+b.hi[0])/2,(b.lo[1]+b.hi[1])/2,(b.lo[2]+b.hi[2])/2+0.0008); q.rotation.x=-Math.atan2(b.hi[2]-b.lo[2],b.hi[1]-b.lo[1]); D.group.add(q);
     FCU.push({cv,t,draw,key:'',col:'#eef3f6',glow:'#9fd2ff',bg:'#0b0c0d'}); };
-  win(MC.ias,()=>S.fcu.spdMan?'':(S.fcu.mach?'.'+String(Math.round((S.fcu.machV||0.84)*1000)):String(Math.round(S.fcu.spd))));
+  win(MC.ias,()=>S.fcu.spdMan?(D.kind==='A380'?'---':''):(S.fcu.mach?'.'+String(Math.round((S.fcu.machV||0.84)*1000)):String(Math.round(S.fcu.spd))));
   win(MC.hdg,()=>String(Math.round(S.fcu.hdg)%360||360).padStart(3,'0'));
   win(MC.vs,()=>{ const vv=S.fcu.vs; return S.ap.vert==='V/S'?(vv<0?'-':'+')+String(Math.abs(vv)):''; });
   win(MC.alt,()=>String(S.fcu.alt)); }

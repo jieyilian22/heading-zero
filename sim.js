@@ -55,7 +55,11 @@ const PROFILES={A320N:Object.assign({},AC),
   B748:Object.assign({},AC,{id:'B748',name:'747-8',maker:'Boeing',engine:'GEnx-2B67',S:554,span:68.4,len:76.3,oew:220128,mtow:447696,mlw:312072,mzfw:295289,fuelCap:191000,
     thrust:592000,vmo:365,mmo:0.90,ceiling:43100,cd0:0.0172,e:0.80,cla:5.5,cl0:0.22,clmax:1.36,gearH:5.6,eyeH:8.7,tailstrike:10,wheelbase:29.7,pax:410,deckZ:0,
     confs:[['UP',0,0,0,0,0,999],['1',20,1,0.12,0.33,0.005,280],['5',20,5,0.32,0.62,0.012,260],['10',20,10,0.46,0.80,0.018,240],['20',27,20,0.72,1.10,0.034,230],['25',27,25,0.86,1.26,0.046,205],['30',27,30,0.98,1.40,0.058,180]],
-    leverToConf:[0,1,2,3,4,5,6],abLever:[0,2,4,5,6]})};
+    leverToConf:[0,1,2,3,4,5,6],abLever:[0,2,4,5,6]}),
+  // Airbus A380-800 (4 x RR Trent 970; the sim flies two engine channels, so thrust is per pair)
+  A388:Object.assign({},AC,{id:'A388',name:'A380-800',engine:'RR Trent 970',S:845,span:79.75,len:72.72,oew:277000,mtow:575000,mlw:394000,mzfw:369000,fuelCap:254000,
+    thrust:620000,vmo:340,mmo:0.89,ceiling:43000,cd0:0.0175,e:0.82,cla:5.4,cl0:0.22,clmax:1.34,gearH:6.9,eyeH:7.8,tailstrike:11,wheelbase:31.88,pax:525,deckZ:0,
+    confs:[['0',0,0,0,0,0,999],['1',16,0,0.12,0.20,0.006,263],['1+F',16,8,0.36,0.42,0.014,222],['2',20,17,0.56,0.55,0.024,220],['3',23,26,0.76,0.68,0.036,196],['FULL',23,33,1.0,0.85,0.058,182]]})};
 for(const p of Object.values(PROFILES))p.ar=p.span*p.span/p.S;
 // flap lever helpers: Airbus-style stage n (0 up .. 4 landing) -> this type's lever stop, last stop, stop name
 function flapL(n){ return (AC.abLever||[0,1,2,3,4])[n]; }

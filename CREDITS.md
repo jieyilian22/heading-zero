@@ -47,3 +47,8 @@ Heading Zero is open source under the GNU General Public License, version 2 or l
 - 747-8: exterior (GEnx-2B) and flight deck from the FlightGear Boeing 747-8 by FirstOfficerDelta and contributors
   (https://github.com/FirstOfficerDelta/747-8i), GPL-2.0. Plain white livery (red placards removed).
   Licences: models/fg-b748/LICENSE-GPL2.txt, models/fg-b748deck/LICENSE-GPL2.txt
+- A380-800: exterior (Trent 970) and flight deck from the FlightGear A380-omega by Omega Pilot, IH-COL, Toryx,
+  Tapaninen, Muraleedharan and contributors (https://github.com/LincolnWorks-FlightGear/A380-omega), GPL-2.0.
+  The project README notes parts of the flight deck were first published under CC-BY-NC 3.0 and later released
+  under GPL-2.0 by IH-COL with Omega's consent. Plain white livery.
+  Licences: models/fg-a380/gpl-2.0.txt, models/fg-a380deck/LICENSE-GPL2.txt
