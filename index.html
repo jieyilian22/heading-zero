@@ -371,10 +371,10 @@ body.simple:not(.showadv) .row{grid-template-columns:1fr}
 #tut .bt{display:flex;gap:8px;justify-content:flex-end}#tut button{background:transparent;border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;color:inherit}#tut button.pri{border-color:var(--c);color:var(--c)}
 .todp{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .todp button{padding:8px 2px;border-radius:10px;border:2px solid var(--line);background:transparent;color:#fff;cursor:pointer;line-height:1.15;min-width:0}
-.todp button i{display:block;font-style:normal;font-size:18px}.todp button b{display:block;font-size:14.5px}.todp button small{display:block;font-size:11.5px;color:var(--dim);margin-top:2px;white-space:nowrap}
+.todp button i{display:block;font-style:normal;height:24px;margin:0 auto 3px}.todp button i svg{width:24px;height:24px}#bTime svg{width:15px;height:15px;vertical-align:-3px;margin-right:5px}.todp button b{display:block;font-size:14.5px}.todp button small{display:block;font-size:11.5px;color:var(--dim);margin-top:2px;white-space:nowrap}
 .todp button[aria-pressed=true]{border-color:var(--c);background:rgba(0,180,255,.15)}
 .todx{margin-top:7px;font-size:13px}.todx a{color:var(--c)}.todSl{display:flex;gap:10px;align-items:center;margin-top:6px}.todSl[hidden]{display:none}.todSl input{flex:1;min-width:0}.todSl span{white-space:nowrap;font-size:13px}
-.todBox.kid .todp button b{font-size:16px}.todBox.kid .todp button i{font-size:22px}.todBox.kid{margin-bottom:6px}
+.todBox.kid .todp button b{font-size:16px}.todBox.kid .todp button i svg{width:28px;height:28px}.todBox.kid .todp button i{height:28px}.todBox.kid{margin-bottom:6px}
 #todFly{position:absolute;top:56px;right:10px;width:min(440px,94vw);background:rgba(10,13,16,.96);border:1px solid var(--line);border-radius:10px;padding:10px;display:none;pointer-events:auto;z-index:20}#todFly.open{display:block}
 #todFly .tt{font-size:12px;color:var(--dim);margin-bottom:6px}
 #kidsUI{display:none}body.kids #kidsUI{display:block}body.kids .normalUI{display:none!important}
@@ -511,7 +511,7 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
 #brief .memo{background:#030805!important;border:3px solid #141619!important;border-radius:5px!important;color:#45ff6e!important;font:13px/1.4 "Share Tech Mono",monospace!important;text-shadow:0 0 5px rgba(69,255,110,.6);box-shadow:inset 0 0 14px #000}
 #brief .note{color:#a9aeb4!important;font-size:12px}
 #kidTrip .why{margin:6px 0 8px;font-size:14px;line-height:1.45;color:#d9ffe0!important;text-shadow:0 0 4px rgba(69,255,110,.4)}#kidTrip small{display:block;opacity:.75;font-size:12px}#kidTrip>*{background:none!important;border:0!important;box-shadow:none!important}#kidTrip{padding:2px;background:#030805!important;border:3px solid #141619!important;border-radius:5px!important;box-shadow:inset 0 0 14px #000!important;color:#45ff6e!important;font-family:"Share Tech Mono",monospace!important;text-shadow:0 0 5px rgba(69,255,110,.6)}#kidTrip *{color:inherit!important;font-family:inherit!important}#brief .todBox button{background:#030805!important;border:2px solid #141619!important;color:#45ff6e!important;font-family:"Share Tech Mono",monospace!important}
-#brief .todBox button small{color:rgba(69,255,110,.6)!important}#brief .todBox button[aria-pressed=true]{border-color:#f7941d!important;box-shadow:0 0 12px rgba(247,148,29,.45)!important}
+#brief .todBox button small{color:rgba(69,255,110,.6)!important}/* each time of day gets its own light colour */.todp button[data-v=dawn] i{color:#ff9e7a}.todp button[data-v=day] i{color:#ffd54a}.todp button[data-v=dusk] i{color:#ff7d3b}.todp button[data-v=night] i{color:#a9c8ff}.todp button[data-v=now] i{color:#e8edf2}.todp button i{filter:drop-shadow(0 0 4px currentColor)}#brief .todBox button[aria-pressed=true]{border-color:#f7941d!important;box-shadow:0 0 12px rgba(247,148,29,.45)!important}
 </style>
 </head>
 <body>
@@ -604,7 +604,7 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
   <div id="kidPad"><div id="kidSay"></div><button id="kGo" class="hk">TOGA [W]</button><button class="karrow hk" id="kUp">▲</button><button class="karrow hk" id="kDown">▼</button><button class="karrow hk" id="kLeft">◀</button><button class="karrow hk" id="kRight">▶</button><button id="kLand" class="hk">LAND [L]</button><button id="kFast" class="hk">SPD+ [W]</button><button id="kSlow" class="hk">SPD− [S]</button><button id="kTime" class="hk">FFWD ×1</button><div id="kSpd"></div><button id="kWheels" class="hk">GEAR [G]</button><button id="kFlaps" class="hk">FLAPS [F]</button><button id="kCam" class="hk">VIEW [C]</button></div><div id="lmFact"></div>
   <div id="flyPad"><div class="fpg"><span id="pwrGauge">Power IDLE</span><button id="fpPwrUp"><kbd>W</kbd>PWR ▲</button><button id="fpPwrDn"><kbd>S</kbd>PWR ▼</button></div><div class="fpg"><span id="gearGauge">Wheels down</span><button id="fpGear"><kbd>G</kbd>GEAR</button></div><div class="fpg"><span id="flapGauge">Flaps 1</span><button id="fpFlapDn"><kbd>F</kbd>FLAPS +</button><button id="fpFlapUp"><kbd>V</kbd>FLAPS −</button></div><div class="fpg"><button id="fpAP"><kbd>A</kbd>AUTOPILOT</button><button id="fpBrk"><kbd>␣</kbd>BRAKES</button></div><div class="fpstick"><button id="fpUp" title="Nose up">▲</button><button id="fpLeft" title="Bank left">◀</button><button id="fpRight" title="Bank right">▶</button><button id="fpDown" title="Nose down">▼</button></div></div><div id="spotRing"></div>
   <div id="status"></div><div id="navGuide"><div id="navArr">➤</div><div id="navTxt"></div></div><canvas id="miniMap" width="240" height="240"></canvas>
-  <div id="todFly"><div class="tt">Time of day here</div><div class="todBox" id="todFlyBox"></div></div><div id="topbar"><span id="rateBox" title="Drag or scroll to change sim speed"><span class="rl">Speed</span><input id="rateSl" type="range" min="0" max="6" step="0.05" value="0" aria-label="Sim speed"><span id="rateVal">×1</span></span><button id="bSkip" style="display:none">Skip to descent ⏭</button><button id="bSimple" style="display:none">Show all switches</button><button id="bFF" style="display:none">⏩ Skip</button><button id="bTime" title="Change the time of day">🕑 Time</button><button id="bReset" title="Start this flight again">↺ Reset</button><button id="bView">View: Cockpit</button><button id="bFlow">Checklist</button><button id="bHelp">Controls</button><button id="bPause">Pause</button><button id="bMenu">Menu</button></div>
+  <div id="todFly"><div class="tt">Time of day here</div><div class="todBox" id="todFlyBox"></div></div><div id="topbar"><span id="rateBox" title="Drag or scroll to change sim speed"><span class="rl">Speed</span><input id="rateSl" type="range" min="0" max="6" step="0.05" value="0" aria-label="Sim speed"><span id="rateVal">×1</span></span><button id="bSkip" style="display:none">Skip to descent ⏭</button><button id="bSimple" style="display:none">Show all switches</button><button id="bFF" style="display:none">⏩ Skip</button><button id="bTime" title="Change the time of day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Time</span></button><button id="bReset" title="Start this flight again">↺ Reset</button><button id="bView">View: Cockpit</button><button id="bFlow">Checklist</button><button id="bHelp">Controls</button><button id="bPause">Pause</button><button id="bMenu">Menu</button></div>
   <div id="toast"></div>
   <div id="warnbar"></div>
   <div id="helper"></div>
@@ -645,21 +645,21 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
   <div class="btns"><button class="pri" onclick="document.getElementById('help').style.display='none'">Close</button></div>
 </div></div>
 <script>window.FS={};</script>
-<script src="lib/three.min.js?v=20261218b"></script>
-<script src="title3d.js?v=20261218b"></script>
+<script src="lib/three.min.js?v=20261218c"></script>
+<script src="title3d.js?v=20261218c"></script>
 <link rel="stylesheet" href="cesium/Widgets/widgets.css">
 <script>window.CESIUM_BASE_URL="cesium/";</script>
-<script src="cesium/Cesium.js?v=20261218b"></script>
-<script src="airports.js?v=20261218b"></script><script src="tod.js?v=20261218b"></script>
-<script src="terrain.js?v=20261218b"></script>
-<script src="sim.js?v=20261218b"></script>
-<script src="displays.js?v=20261218b"></script>
-<script src="mcdu.js?v=20261218b"></script>
-<script src="cockpit.js?v=20261218b"></script>
-<script src="landmarks.js?v=20261218b"></script><script src="suburb.js?v=20261218b"></script>
-<script src="fgplane.js?v=20261218b"></script><script src="fgdeck.js?v=20261218b"></script>
-<script src="cesiumworld.js?v=20261218b"></script><script src="world.js?v=20261218b"></script><script src="gauges.js?v=20261218b"></script>
-<script src="learn.js?v=20261218b"></script>
-<script src="nav.js?v=20261218b"></script><script src="main.js?v=20261218b"></script>
+<script src="cesium/Cesium.js?v=20261218c"></script>
+<script src="airports.js?v=20261218c"></script><script src="tod.js?v=20261218c"></script>
+<script src="terrain.js?v=20261218c"></script>
+<script src="sim.js?v=20261218c"></script>
+<script src="displays.js?v=20261218c"></script>
+<script src="mcdu.js?v=20261218c"></script>
+<script src="cockpit.js?v=20261218c"></script>
+<script src="landmarks.js?v=20261218c"></script><script src="suburb.js?v=20261218c"></script>
+<script src="fgplane.js?v=20261218c"></script><script src="fgdeck.js?v=20261218c"></script>
+<script src="cesiumworld.js?v=20261218c"></script><script src="world.js?v=20261218c"></script><script src="gauges.js?v=20261218c"></script>
+<script src="learn.js?v=20261218c"></script>
+<script src="nav.js?v=20261218c"></script><script src="main.js?v=20261218c"></script>
 </body>
 </html>

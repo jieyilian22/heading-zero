@@ -739,7 +739,15 @@ function kidBind(){ const hold=(id,key)=>{ const b=$(id); const on=e=>{e.prevent
 /* ---------------- time of day ---------------- */
 // Five presets (placed by the real sun for that city today) and an any-hour slider as an add-on.
 // The same control sits in the menu, in Explore and, during a flight, under the Time button.
-const TODP=[['dawn','Dawn','🌅'],['day','Day','☀️'],['dusk','Sunset','🌇'],['night','Night','🌙'],['now','Now','🕑']];
+// line icons (inherit the text colour) instead of emoji
+const SVG=b=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+b+'</svg>';
+const ICON={sunrise:SVG('<path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 3v5M9.5 5.5 12 3l2.5 2.5M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4M3 21h18"/>'),
+  sun:SVG('<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>'),
+  sunset:SVG('<path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 8V3M9.5 5.5 12 8l2.5-2.5M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4M3 21h18"/>'),
+  moon:SVG('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><path d="M16.5 3.5v2M15.5 4.5h2"/>'),
+  clock:SVG('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>')};
+FS.icon=ICON;
+const TODP=[['dawn','Dawn',ICON.sunrise],['day','Day',ICON.sun],['dusk','Sunset',ICON.sunset],['night','Night',ICON.moon],['now','Now',ICON.clock]];
 function todPlace(inFlight){ const T=FS.tod; return T.place(inFlight?T.nearest(S.lat,S.lon):opt.from); }
 function todRender(box,inFlight){ if(!box||!FS.tod)return; const T=FS.tod, p=todPlace(inFlight); if(!p)return; const pr=T.presets(p), sel=opt.tod;
   const hr=typeof sel==='number'?sel:Math.round(T.localHour(inFlight?W.time.ms:T.instant(sel,p),p)*4)/4%24;
@@ -755,7 +763,7 @@ function todRender(box,inFlight){ if(!box||!FS.tod)return; const T=FS.tod, p=tod
 function todSave(){ try{localStorage.setItem('fd-opt',JSON.stringify(opt));}catch(e){} }
 function todApply(inFlight){ const p=todPlace(inFlight); W.setTime(opt.tod,p&&p.ic); todSave(); todAll(); }
 function todAll(){ todRender($('todSet'),false); todRender($('todMenu'),false); todRender($('todKid'),false); if($('todFly').classList.contains('open'))todRender($('todFlyBox'),true); }
-let todT=0; function todClock(now){ if(now-todT<1000)return; todT=now; const b=$('bTime'); if(state!=='menu'&&b&&W.clock){ const t='🕑 '+W.clock().label; if(b.textContent!==t)b.textContent=t; }
+let todT=0; function todClock(now){ if(now-todT<1000)return; todT=now; const b=$('bTime'); if(state!=='menu'&&b&&W.clock){ const t=W.clock().label; if(b.dataset.t!==t){ b.dataset.t=t; b.innerHTML=ICON.clock+'<span>'+t+'</span>'; } }
   if(now%30000<1000){ /* keep the Now times fresh */ const ae=document.activeElement; if(state==='menu'&&!(ae&&ae.type==='range'))todRender(opt.mode==='kids'?$('todKid'):$('todMenu'),false); } }
 
 /* ---------------- green head-up display (HUD view) ---------------- */
