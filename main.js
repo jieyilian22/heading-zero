@@ -33,7 +33,7 @@ FS.audio={
 };
 
 /* ---------------- menu ---------------- */
-const FLEET=[['A320N','A320neo','Airbus',true],['A220','A220-300','Airbus'],['A21N','A321neo','Airbus',true],['A339','A330-900','Airbus'],['A359','A350-900','Airbus'],['A388','A380-800','Airbus'],['B38M','737 MAX 8','Boeing'],['B748','747-8','Boeing'],['B77W','777-300ER','Boeing'],['B789','787-9','Boeing']];
+const FLEET=[['A320N','A320neo','Airbus',true],['A220','A220-300','Airbus'],['A21N','A321neo','Airbus',true],['A339','A330-900','Airbus'],['A359','A350-900','Airbus'],['A388','A380-800','Airbus'],['B38M','737 MAX 8','Boeing'],['B748','747-8','Boeing'],['B77W','777-300ER','Boeing',true],['B789','787-9','Boeing']];
 function buildMenu(){
   $('acList').innerHTML=FLEET.map(([id,n,m,ok])=>`<button class="ac" data-id="${id}" aria-pressed="${id===opt.ac}" ${ok?'':'disabled'}>${n}<small>${ok?m+' · flyable':m+' · after review'}</small></button>`).join('');
   const aps=[...AIRPORTS].sort((a,b)=>(a.city||a.name).localeCompare(b.city||b.name));
@@ -73,7 +73,7 @@ function fillRwys(keep){
 }
 function summary(){
   const f=sim.APT[opt.from],t=sim.APT[opt.to]; const d=dist(f.lat,f.lon,t.lat,t.lon)/1852; const w=windFor();
-  const tmin=d/440*60+25; const range=opt.ac==='A21N'?3500:3400; const m=sim.mass();
+  const tmin=d/440*60+25; const range={A21N:3500,B77W:7370}[opt.ac]||3400; const m=sim.mass();
   const lines=[
     ['ROUTE',`${f.icao} ${opt.depRwy||''} → ${t.icao} ${opt.arrRwy||''}`],
     ['DIST',`${Math.round(d)} NM · BLOCK ${String(Math.floor(tmin/60)).padStart(2,'0')}:${String(Math.round(tmin%60)).padStart(2,'0')}`],
@@ -183,7 +183,7 @@ window.addEventListener('keydown',e=>{
     
     case 'KeyT':{ const st=[1,4,16,64]; const i=st.findIndex(x=>x>(S.rateReq||1)+0.01); setRate(i<0?1:st[i]); break; }
     case 'KeyC':setView(nextView());break;
-    case 'Digit1':case 'Digit2':S._looked=1;case 'Digit3':case 'Digit4':case 'Digit5': if(view!=='cockpit')setView('cockpit'); Object.assign(head,(FS.fgDeck&&FS.fgDeck.active?DPRESETS:PRESETS)[+e.code.slice(-1)]); break;
+    case 'Digit1':case 'Digit2':S._looked=1;case 'Digit3':case 'Digit4':case 'Digit5': if(view!=='cockpit')setView('cockpit'); Object.assign(head,(FS.fgDeck&&FS.fgDeck.active?(FS.fgDeck.presets||DPRESETS):PRESETS)[+e.code.slice(-1)]); break;
     case 'Tab':$('flow').style.display=$('flow').style.display==='block'?'none':'block';break;
     case 'KeyH': if($('report').style.display==='grid')break; qrcShow(qrcPhase()); break;
     case 'KeyL': if(opt.mode==='kids'&&S.kid&&S.kid.ph==='fly'){ kidLand(); break; } lmLabelsOn=!lmLabelsOn; toast('Landmark labels '+(lmLabelsOn?'on':'off')); break;
@@ -1141,6 +1141,6 @@ function boot(){
   kidBind(); flyPadBind(); $('tutBtn').onclick=()=>TUT.startLesson(0); depBind(); rmBind(); if(/[?&]notitle\b/.test(location.search))depShow(); else titleShow();
   requestAnimationFrame(frame);
 }
-FS.dbg={opt,startFlight,setView,fillRwys,simpleUI,TUT,kidLand,kidGo,LG,get state(){return state;},get view(){return view;}};
+FS.dbg={opt,startFlight,setView,fillRwys,simpleUI,TUT,kidLand,kidGo,LG,get state(){return state;},get view(){return view;},chase,get head(){return head;}};
 (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(boot,boot);
 })();

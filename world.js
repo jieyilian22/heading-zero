@@ -172,9 +172,12 @@ function attachFG(root){ const A=W.aircraft; const keep=new Set(); A.traverse(o=
   W.fgOn=true; if(W.tod)fgEnv(W.tod); if(W._acWant&&W._acWant!==root.userData.ac)W.setAircraft(W._acWant); }
 // switch the FlightGear exterior (and the flight deck inside it) to another type
 W.setAircraft=function(id){ W._acWant=id; if(!fg||!FS.fgPlane)return; FS.fgPlane.load(id).then(root=>{ if(W._acWant!==id||root===fg)return; const A=W.aircraft;
-  const DK=FS.fgDeck; A.remove(fg); if(mini)A.remove(mini); root.position.copy(fg.position); fg=root; FS.fgPlane.group=root; A.add(fg);
+  const DK=FS.fgDeck; A.remove(fg); if(mini)A.remove(mini); fg=root; FS.fgPlane.group=root; A.add(fg); if(DK&&DK.use)DK.use(id);
   mini=fg.clone(); mini.name='fgMini'; const k=0.307; mini.scale.setScalar(k); mini.position.copy(fg.position).multiplyScalar(k); mini.position.y-=3.5*(1-k); mini.visible=false; A.add(mini);
-  if(DK&&DK.group)fg.add(DK.group); if(W.tod)fgEnv(W.tod); }).catch(e=>console.warn('type model failed',e)); };
+  if(DK&&DK.group)fg.add(DK.group); if(W.tod)fgEnv(W.tod);
+  // landing light: below the nose on the long 777, so its beam can't light the flight deck from behind
+  const ll=A.userData.landSpot; if(ll){ const big=id==='B77W'; ll.position.set(0,big?-3.6:-1.4,big?-31:-4); ll.target.position.set(0,-12-(big?2:0),-300); }
+  const tl=A.userData.taxiLight; if(tl){ const big=id==='B77W'; tl.position.set(0,big?-2.4:-0.6,big?-19:-0.2); tl.target.position.set(0,big?-6:-3,big?-80:-60); } }).catch(e=>console.warn('type model failed',e)); };
 function fgEnv(t){ if(fg&&renderer)FS.fgPlane.envFor(renderer,t.top,t.night?0x0c1628:t.hor,t.night?0x05070a:0x4d5a44); }
 // Explore a city flies a small copy of the FlightGear A320neo. Until that model has loaded (or if it can't),
 // the simple built-in A320 model is shown at full size.
@@ -398,8 +401,8 @@ W.update=function(camera,dt,view){ W._dt=dt;
   // sun + shadow follow
   const sd=W.sunDir||new THREE.Vector3(0,1,0); const DKs=FS.fgDeck, tight=!!(DKs&&DKs.active&&DKs.group), sc=sun.shadow.camera;
   if(tight){ // cockpit: small, sharp shadow box round the flight deck so window frames throw real shadows on the panels
-    const c=DKs.group.localToWorld(new THREE.Vector3(0,0.2,-16.3)); sun.position.copy(c).addScaledVector(sd,20); sun.target.position.copy(c);
-    if(!W._tightSh){ W._tightSh=true; sc.left=-2.2;sc.right=2.2;sc.top=2.2;sc.bottom=-2.2;sc.near=15;sc.far=25; sun.shadow.bias=-0.00005; sun.shadow.normalBias=0.004; sun.shadow.radius=3; sc.updateProjectionMatrix(); } }
+    const c=DKs.group.localToWorld(DKs.centre.clone()); sun.position.copy(c).addScaledVector(sd,20); sun.target.position.copy(c);
+    if(!W._tightSh){ W._tightSh=true; sc.left=-2.6;sc.right=2.6;sc.top=2.6;sc.bottom=-2.6;sc.near=15;sc.far=25; sun.shadow.bias=-0.00005; sun.shadow.normalBias=0.004; sun.shadow.radius=3; sc.updateProjectionMatrix(); } }
   else { sun.position.copy(ap).addScaledVector(sd,200); sun.target.position.copy(ap);
     if(W._tightSh){ W._tightSh=false; sc.left=-45;sc.right=45;sc.top=45;sc.bottom=-45;sc.near=1;sc.far=400; sun.shadow.bias=-0.0004; sun.shadow.normalBias=0; sun.shadow.radius=1; sc.updateProjectionMatrix(); } }
   // clouds wrap around aircraft

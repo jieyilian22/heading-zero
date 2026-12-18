@@ -30,3 +30,7 @@ Heading Zero is open source under the GNU General Public License, version 2 or l
 - Flight deck: A320 flight deck from the FlightGear A320 Family project
   (https://github.com/legoboyvdlp/A320-family), GPL-2.0. Converted to a compact binary for the browser;
   the game draws its own live displays on its screens. Licence: models/fg-a320deck/LICENSE-GPL2.txt
+- 777-300ER: exterior and flight deck from the FlightGear Boeing 777 by Franck VMD
+  (https://github.com/franck-vmd/Boeing-777-Flightgear), GPL-2.0. Converted to compact binaries for the browser;
+  plain white livery with the maker titles and registration removed; the game draws its own live displays on the
+  deck's screens. Licences: models/fg-b777/LICENSE-GPL2.txt, models/fg-b777deck/LICENSE-GPL2.txt

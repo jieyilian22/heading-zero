@@ -3,10 +3,15 @@
    frame, so windows and frames line up. Our live PFD/ND/ECAM/MCDU canvases are drawn on its screens and its
    buttons, knobs and levers take over the clickable controls of the simple built-in cockpit (cockpit.js). */
 (function(){
-const D=FS.fgDeck={ready:false,loading:false,active:false,group:null,screens:{},parts:{},mats:[]};
-const BASE='models/fg-a320deck/';
-// captain's eye in the deck frame (metres): x right, y up, -z forward
-D.eye=new THREE.Vector3(-0.53,0.47,-16.32);
+const D=FS.fgDeck={kind:'A320',eye:new THREE.Vector3(),centre:new THREE.Vector3()};
+// one state per flight deck type; the A321neo shares the A320 deck (moved forward by AC.deckZ)
+const DECK_OF={A320N:'A320',A21N:'A320',B77W:'B777'};
+const ST={}; let st=null;
+const FIELDS=['ready','loading','active','group','screens','parts','mats','_p','oldClick','newClick','wired','_em','_col','fcu'];
+for(const f of FIELDS)Object.defineProperty(D,f,{get:()=>st[f],set:v=>{ st[f]=v; },enumerable:true});
+function fresh(){ return {ready:false,loading:false,active:false,group:null,screens:{},parts:{},mats:[],_p:null,oldClick:null,newClick:null,wired:false,fcu:[]}; }
+D.use=function(ac){ const k=DECK_OF[ac]||'A320'; if(st&&k===D.kind)return false; if(st&&st.active)D.setActive(false); if(st&&st.group&&st.group.parent)st.group.parent.remove(st.group);
+  D.kind=k; st=ST[k]||(ST[k]=fresh()); const c=CFG[k]; D.eye.fromArray(c.eye); D.centre.fromArray(c.centre); D.presets=c.presets||null; return true; };
 // built-in control name -> FlightGear object(s)
 const MAP={'AP 1':'ap1','AP 2':'ap2','A/THR':'a-thr','APPR':'appr','LOC':'loc','Altitude knob':'alt-sel','Heading knob':'hdg_sel','Speed knob':'spd-sel','V/S knob':'vs-sel',
   'SPD/MACH':'spd-mach','HDG-V/S / TRK-FPA':'hdg-vs','Flight director':'fd1','Flap lever':'FlapsLever','Landing gear lever':'gear_lever','Parking brake':'ParkBrk',
@@ -20,11 +25,37 @@ for(let i=1;i<=6;i++){ MAP['LSK '+i+'L']='L'+i+'.cpt'; MAP['LSK '+i+'R']='R'+i+'
 for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ/0123456789'.split(''))MAP['MCDU '+ch]=ch.toLowerCase()+'.cpt';
 Object.assign(MAP,{'MCDU .':'.cpt','MCDU +/-':'+/-.cpt','MCDU SP':'sp.cpt','MCDU OVFY':'overfly.cpt','MCDU CLR':'clr.cpt','DIR':'dir.cpt','PROG':'prog.cpt','PERF':'perf.cpt','INIT':'init.cpt','DATA':'data.cpt',
   'F-PLN':'f-pln.cpt','RAD NAV':'radnav.cpt','FUEL PRED':'fuel-pred.cpt','AIRPORT':'airport.cpt','UP':'up.cpt','DOWN':'down.cpt','NEXT PAGE':'right.cpt','MCDU MENU':'mcdu.cpt'});
-function texLoad(f){ return new Promise(res=>{ new THREE.TextureLoader().load(BASE+f,t=>{ t.encoding=THREE.sRGBEncoding; t.anisotropy=8; res(t); },undefined,()=>res(null)); }); }
+// Boeing 777-300ER deck (franck-vmd/Boeing-777-Flightgear, GPL-2.0): MCP buttons, knobs, levers and yoke
+const MAP7={'AP 1':'AP_Switch','A/THR':'AT_Switch','APPR':'APP_Switch','LOC':'LOC_Switch','Altitude knob':'ALT.knob','Heading knob':'HDG.knob','Speed knob':'SPEED.knob','V/S knob':'Pitch_Wheel.knob',
+  'SPD/MACH':'IasMach.btn','HDG-V/S / TRK-FPA':'HdgTrk.btn','Flight director':'FD_toggle','Flap lever':'FlapLever','Landing gear lever':'GearLever','Parking brake':'BrkLever',
+  'Speed brake lever':'SpdBrkLever','Thrust lever 1':'LHThrottle','Thrust lever 2':'RHThrottle','Sidestick':'Yoke.001','MASTER WARN':'MST_WRNCTN_L_Switch','MASTER CAUT':'MST_WRNCTN_R_Switch',
+  'Pitch trim wheel':'PitchTrim','Rudder trim':'Rudder.trim','Nosewheel tiller':'TillerL_Handle',
+  'PFD · Primary Flight Display':'pfd1.screen','ND · Navigation Display':'ND.screen','E/WD · Engine and Warning Display':'uecam.screen','SD · System Display':'lecam.screen'};
+for(let i=1;i<=6;i++){ MAP7['LSK '+i+'L']='c1.side.l.'+i; MAP7['LSK '+i+'R']='c1.side.r.'+i; }
+for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''))MAP7['MCDU '+ch]='c1.'+ch;
+'123456789'.split('').forEach(n=>MAP7['MCDU '+n]='c1.num'+n);
+Object.assign(MAP7,{'MCDU 0':'c1.zero','MCDU /':'c1.slash','MCDU .':'c1.period','MCDU +/-':'c1.plusminus','MCDU SP':'c1.sp','MCDU CLR':'c1.clr','INIT':'c1.init-ref','F-PLN':'c1.legs','PROG':'c1.prog',
+  'RAD NAV':'c1.nav-rad','AIRPORT':'c1.dep-arr','NEXT PAGE':'c1.next-page','UP':'c1.prev-page','MCDU MENU':'c1.menu','DIR':'c1.rte','PERF':'c1.vnav','DATA':'c1.fix'});
+// Boeing-only MCP buttons (the Airbus FCU does these with push/pull knobs)
+const ft=()=>S.alt/(FS.sim?FS.sim.FT:0.3048);
+const B7BTN={
+  LNAV_Switch:{name:'LNAV',hint:'Lateral navigation: follow the route',click:()=>{ S.fcu.hdgMan=false; S.fcu.hdgPreset=false; if(!S.onGround&&S.fms.route.length)S.ap.lat='NAV'; FS.audio.click(); },value:()=>S.ap.lat==='NAV'?'Active':'Off'},
+  VNAV_Switch:{name:'VNAV',hint:'Vertical navigation: managed climb and descent',click:()=>{ if(S.onGround)return; const up=S.fcu.alt>ft(); S.ap.vert=up?'CLB':'DES'; S.fcu.appr=false; FS.audio.click(); },value:()=>/^(CLB|DES)$/.test(S.ap.vert)?'Active':'Off'},
+  FLCH_Switch:{name:'FLCH',hint:'Flight level change: climb or descend at the MCP speed',click:()=>{ if(S.onGround)return; const up=S.fcu.alt>ft(); S.ap.vert=up?'OP CLB':'OP DES'; S.fcu.appr=false; FS.audio.click(); },value:()=>/^OP /.test(S.ap.vert)?'Active':'Off'},
+  HDG_Switch:{name:'HDG HOLD',hint:'Hold the current heading',click:()=>{ S.fcu.hdg=Math.round(S.d.att.hdg); S.fcu.hdgMan=true; S.fcu.hdgPreset=false; if(!S.onGround){ S.ap.lat='HDG'; S.fcu.loc=false; S.fcu.appr=false; } FS.audio.click(); },value:()=>S.ap.lat==='HDG'?'Active':'Off'},
+  ALT_Switch:{name:'ALT HOLD',hint:'Hold the current altitude',click:()=>{ if(S.onGround)return; S.fcu.alt=Math.round(ft()/100)*100; S.ap.vert='ALT'; S.fcu.appr=false; FS.audio.click(); },value:()=>S.ap.vert==='ALT'?'Active':'Off'},
+  VS_Switch:{name:'V/S',hint:'Vertical speed mode (scroll the V/S wheel to set the rate)',click:()=>{ if(S.onGround)return; S.fcu.vs=Math.round(S.d.vs/100)*100; S.ap.vert='V/S'; S.fcu.appr=false; FS.audio.click(); },value:()=>S.ap.vert==='V/S'?S.fcu.vs+' ft/min':'Off'},
+  'AP.disengage':{name:'A/P DISENGAGE',hint:'Autopilot disconnect bar',click:()=>{ FS.sim&&FS.sim.apDisconnect?FS.sim.apDisconnect():(S.fcu.ap1=S.fcu.ap2=false); },value:()=>(S.fcu.ap1||S.fcu.ap2)?'A/P engaged':'A/P off'}};
+const CFG={
+  A320:{base:'models/fg-a320deck/',eye:[-0.53,0.47,-16.32],centre:[0,0.2,-16.3],map:MAP,hide:/^(hud|inop|hud_box_grid)\.png$/,centred:{}},
+  B777:{base:'models/fg-b777deck/',eye:[-0.535,0.80,-28.02],centre:[0,0.4,-28.0],map:MAP7,extra:B7BTN,hide:/^$/,centred:{'Yoke':1,'Yoke.001':1,'SPEED.knob':1,'HDG.knob':1,'ALT.knob':1},
+    presets:{1:{yaw:0,pitch:-10,fov:66},2:{yaw:12,pitch:-12,fov:34},3:{yaw:10,pitch:62,fov:72},4:{yaw:8,pitch:-55,fov:60},5:{yaw:-75,pitch:-5,fov:64}}}};
+D.use('A320N');
+function texLoad(f,base){ return new Promise(res=>{ new THREE.TextureLoader().load(base+f,t=>{ t.encoding=THREE.sRGBEncoding; t.anisotropy=8; res(t); },undefined,()=>res(null)); }); }
 async function gunzip(r){ const b=await r.arrayBuffer(), u=new Uint8Array(b,0,2); if(u[0]!==0x1f||u[1]!==0x8b)return b; /* already decoded by the server */ if(typeof DecompressionStream==='undefined')throw new Error('no DecompressionStream'); return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
-D.load=function(){ if(D._p)return D._p; D.loading=true; D._p=(async()=>{
+D.load=function(){ if(D._p)return D._p; const my=st, C=CFG[D.kind], BASE=C.base; my.loading=true; my._p=(async()=>{
   const [j,bin,tm]=await Promise.all([fetch(BASE+'deck.json').then(r=>r.json()),fetch(BASE+'deck.bin.gz').then(r=>{ if(!r.ok)throw new Error('deck '+r.status); return gunzip(r); }),fetch(BASE+'tex.json').then(r=>r.json())]);
-  const texs={}; await Promise.all(Object.entries(tm).map(async([k,f])=>{ texs[k]=await texLoad(f); }));
+  const texs={}; await Promise.all(Object.entries(tm).map(async([k,f])=>{ texs[k]=await texLoad(f,BASE); }));
   const root=new THREE.Group(); root.name='fgDeck'; root.visible=false;
   const cache={}; const lo=j.lo, sc=j.sc;
   function mat(e){ const key=(e.tex||'')+'|'+e.rgb.join(',')+'|'+e.two+'|'+e.trans; if(cache[key])return cache[key]; const map=e.tex?texs[e.tex]:null; let m;
@@ -32,10 +63,10 @@ D.load=function(){ if(D._p)return D._p; D.loading=true; D._p=(async()=>{
     else if(map){ const cut=/(ECAM|fcu|fcu2|MCDU_screen|dcdu-screen)\.png$/.test(e.tex); m=new THREE.MeshStandardMaterial({map,roughness:e.tex==='fd_leather.png'?0.55:0.78,metalness:0,transparent:cut,alphaTest:cut?0.05:0,emissive:0x000000,emissiveMap:map}); }
     else m=new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(...e.rgb),roughness:0.7,metalness:0});
     if(e.trans>0.01&&!map){ m.transparent=true; m.opacity=1-e.trans; m.depthWrite=false; }
-    if(e.two)m.side=THREE.DoubleSide; m.envMapIntensity=0.45; cache[key]=m; D.mats.push(m); return m; }
+    if(e.two)m.side=THREE.DoubleSide; m.envMapIntensity=0.45; cache[key]=m; my.mats.push(m); return m; }
   for(const e of j.parts){
     // movable parts hinge at the bottom centre of their bounding box (offset applied here: translate() would break the int8 normals in r128)
-    const pv=e.name?new THREE.Vector3((e.lo[0]+e.hi[0])/2,e.lo[1],(e.lo[2]+e.hi[2])/2):new THREE.Vector3();
+    const pv=e.name?new THREE.Vector3((e.lo[0]+e.hi[0])/2,C.centred[e.name]?(e.lo[1]+e.hi[1])/2:e.lo[1],(e.lo[2]+e.hi[2])/2):new THREE.Vector3();
     const q=new Uint16Array(bin,e.p,e.nv*3), P=new Float32Array(e.nv*3); for(let i=0;i<e.nv;i++){ P[i*3]=lo[0]+q[i*3]*sc[0]-pv.x; P[i*3+1]=lo[1]+q[i*3+1]*sc[1]-pv.y; P[i*3+2]=lo[2]+q[i*3+2]*sc[2]-pv.z; }
     const qu=new Uint16Array(bin,e.uv,e.nv*2), U=new Float32Array(e.nv*2); for(let i=0;i<e.nv;i++){ U[i*2]=e.uv0[0]+qu[i*2]*e.uvs[0]; U[i*2+1]=e.uv0[1]+qu[i*2+1]*e.uvs[1]; }
     const g=new THREE.BufferGeometry();
@@ -46,51 +77,81 @@ D.load=function(){ if(D._p)return D._p; D.loading=true; D._p=(async()=>{
     if(e.ao!=null){ const a=new Uint8Array(bin,e.ao,e.nv), C=new Uint8Array(e.nv*3); for(let i=0;i<e.nv;i++){ const v=Math.round(255*0.88*Math.pow(a[i]/255,2.0)); C[i*3]=C[i*3+1]=C[i*3+2]=v; } g.setAttribute('color',new THREE.BufferAttribute(C,3,true)); }
     g.setIndex(new THREE.BufferAttribute(e.i32?new Uint32Array(bin,e.i,e.ni):new Uint16Array(bin,e.i,e.ni),1));
     let m;
-    if(e.name&&/screen/.test(e.name)){ m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x050505})); if(e.name==='uecam.screen2'){ m.visible=false; } else D.screens[e.name]=m; }
+    if(e.name&&/screen/.test(e.name)){ m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x050505})); if(e.name==='uecam.screen2'){ m.visible=false; } else my.screens[e.name]=m; }
     else { const mm=mat(e); if(e.ao!=null&&!mm.vertexColors){ mm.vertexColors=true; } m=new THREE.Mesh(g,mm); m.castShadow=true; m.receiveShadow=true; }
-    if(/^(hud|inop|hud_box_grid)\.png$/.test(e.tex))m.visible=false; // HUD combiner is an option the A320neo here doesn't have
-    if(e.name){ const h=new THREE.Group(); h.position.copy(pv); h.add(m); root.add(h); m.userData.hinge=h; m.userData.c=new THREE.Vector3(0,(e.hi[1]-e.lo[1])/2,0); D.parts[e.name]=m; }
+    if(C.hide.test(e.tex))m.visible=false; // HUD combiner is an option the A320neo here doesn't have
+    if(e.name){ const h=new THREE.Group(); h.position.copy(pv); h.add(m); root.add(h); m.userData.hinge=h; m.userData.c=new THREE.Vector3(0,(e.hi[1]-e.lo[1])/2,0); my.parts[e.name]=m; }
     else root.add(m);
     g.computeBoundingSphere(); m.name=e.name||'';
   }
-  D.group=root; D.ready=true; D.loading=false; return root; })(); return D._p; };
+  my.group=root; my.ready=true; my.loading=false; return root; })(); return my._p; };
 
 // hand the built-in cockpit's screens and controls over to the deck
 D.attach=function(fgRoot){ const C=FS.cockpit; if(!C||!D.group)return; fgRoot.add(D.group); const FP=FS.fgPlane; for(const m of D.mats){ FP.mats.push(m); if(FP._rt){ m.envMap=FP._rt.texture; m.needsUpdate=true; } }
   for(const sc of C.scr||[]){ const nm=sc.kind==='pfd'?(sc.side?'pfd2.screen':'pfd1.screen'):sc.kind==='nd'?(sc.side?'ND_R.screen':'ND.screen'):sc.kind==='ewd'?'uecam.screen':sc.kind==='sd'?'lecam.screen':sc.kind==='mcdu'?(C.mcdus.indexOf(sc.mcdu)===1?'mcdu2.screen':'mcdu1.screen'):null;
-    const m=nm&&D.screens[nm]; if(m){ const mm=new THREE.MeshStandardMaterial({color:0x000000,emissive:0xffffff,emissiveMap:sc.t,roughness:0.08,metalness:0,envMapIntensity:0.35}); if(FS.fgPlane._rt)mm.envMap=FS.fgPlane._rt.texture; FS.fgPlane.mats.push(mm); m.material=mm; } }
-  fcuBuild();
+    const m=nm&&D.screens[nm]; if(m){ const mm=new THREE.MeshStandardMaterial({color:0x000000,emissive:0xffffff,emissiveMap:sc.t,roughness:CFG[D.kind].scrRough||0.08,metalness:0,envMapIntensity:0.35}); if(FS.fgPlane._rt)mm.envMap=FS.fgPlane._rt.texture; FS.fgPlane.mats.push(mm); m.material=mm; } }
+  const K=CFG[D.kind]; (D.kind==='B777'?mcpBuild:fcuBuild)();
   D.oldClick=C.clickables.slice(); D.newClick=[];
-  for(const o of D.oldClick){ const def=o.userData.ctl; if(!def)continue; const fn=MAP[def.name]; const m=fn&&D.parts[fn]; if(!m||m.userData.ctl)continue; m.userData.ctl=def; D.newClick.push(m); }
+  for(const o of D.oldClick){ const def=o.userData.ctl; if(!def)continue; const fn=K.map[def.name]; const m=fn&&D.parts[fn]; if(!m||m.userData.ctl)continue; m.userData.ctl=def; D.newClick.push(m); }
+  for(const [n,def] of Object.entries(K.extra||{})){ const m=D.parts[n]; if(m&&!m.userData.ctl){ m.userData.ctl=def; D.newClick.push(m); } }
   D.wired=true; };
 D.setActive=function(on){ const C=FS.cockpit; if(!D.wired||on===D.active)return; D.active=on; C.clickables.length=0; for(const o of (on?D.newClick:D.oldClick))C.clickables.push(o); };
 
 // FCU windows: FlightGear's digit decals are replaced by our own amber read-outs
-const FCU=[];
-function fcuBuild(){ const P=D.parts; for(const n of ['spd.dash','vs.dash'])if(P[n])P[n].visible=false;
+function fcuBuild(){ const FCU=D.fcu; const P=D.parts; for(const n of ['spd.dash','vs.dash'])if(P[n])P[n].visible=false;
   // digit row of the FCU display strip (deck frame, metres)
   const win=(x,w,draw)=>{ const h=0.0048, cv=document.createElement('canvas'); cv.width=Math.round(w*12000); cv.height=Math.round(h*12000); const t=new THREE.CanvasTexture(cv);
-    const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,toneMapped:false,transparent:true})); q.position.set(x,0.4071,-16.8509); D.group.add(q); FCU.push({cv,t,draw,key:''}); };
+    const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,toneMapped:false,transparent:true})); q.position.set(x,0.4071,-16.8509); D.group.add(q); FCU.push({cv,t,draw,key:'',col:'#ffa31a',glow:'#ff8a00',bg:'#121110'}); };
   win(-0.0935,0.021,()=>S.fcu.spdMan?'---':(S.fcu.mach?'.'+String(Math.round((S.fcu.machV||0.78)*100)):String(Math.round(S.fcu.spd))));
   win(-0.0540,0.021,()=>{ const nav=S.ap.lat==='NAV'&&!S.fcu.hdgMan; return nav&&!S.fcu.hdgPreset?'---':String(Math.round(S.fcu.hdg)%360||360).padStart(3,'0'); });
   win(0.0490,0.032,()=>String(S.fcu.alt).padStart(5,'0'));
   win(0.0900,0.027,()=>{ const v=S.fcu.vs; return S.ap.vert==='V/S'?(v>=0?'+':'-')+String(Math.abs(v/100)|0).padStart(2,'0')+'oo':'-----'; }); }
-function fcuTick(){ for(const f of FCU){ const v=S.elec.ac?f.draw():''; if(v===f.key)continue; f.key=v; const g=f.cv.getContext('2d'),W=f.cv.width,H=f.cv.height; g.fillStyle='#121110'; g.fillRect(0,0,W,H);
-  g.font='bold '+Math.round(H*0.8)+'px "B612 Mono","DejaVu Sans Mono",monospace'; g.textAlign='center'; g.textBaseline='middle'; g.shadowColor='#ff8a00'; g.shadowBlur=H*0.15; g.fillStyle='#ffa31a'; g.fillText(v,W/2,H*0.54); f.t.needsUpdate=true; } }
+function fcuTick(){ for(const f of D.fcu){ const v=S.elec.ac?f.draw():''; if(v===f.key)continue; f.key=v; const g=f.cv.getContext('2d'),W=f.cv.width,H=f.cv.height; g.fillStyle=f.bg; g.fillRect(0,0,W,H);
+  g.font='bold '+Math.round(H*0.8)+'px "B612 Mono","DejaVu Sans Mono",monospace'; g.textAlign='center'; g.textBaseline='middle'; g.shadowColor=f.glow; g.shadowBlur=H*0.15; g.fillStyle=f.col; g.fillText(v,W/2,H*0.54); f.t.needsUpdate=true; } }
 // per-frame: levers, sidestick, lights, night panel glow
 const S=FS.S;
 D.update=function(){ if(!D.active)return; const P=D.parts, rot=(n,x,z)=>{ const m=P[n]; if(m){ m.userData.hinge.rotation.x=x||0; m.userData.hinge.rotation.z=z||0; } };
+  const vis=(n,v)=>{ if(P[n])P[n].visible=!!v; };
+  if(D.kind==='B777'){ upd777(P,rot,vis); night(); fcuTick(); return; }
   rot('thr_l_body',-(S.ctl.thr[0])*0.55); rot('thr_r_body',-(S.ctl.thr[1])*0.55); rot('thr_l_button',-(S.ctl.thr[0])*0.55); rot('thr_r_button',-(S.ctl.thr[1])*0.55);
   rot('FlapsLever',S.ctl.flapLever*0.16-0.3); rot('SpdBrk',S.ctl.sb*0.6);
   const sx=S.ctl.sx||0, sy=S.ctl.sy||0; rot('sidestick_1',-sy*0.28,-sx*0.28); rot('sidestick_2',-sy*0.28,-sx*0.28);
   const gl=P.gear_lever; if(gl)gl.userData.hinge.position.y+=0; 
-  const vis=(n,v)=>{ if(P[n])P[n].visible=!!v; };
   vis('ap1_led',S.fcu.ap1); vis('ap2_led',S.fcu.ap2); vis('a-thr_led',S.fcu.athr); vis('appr_led',S.fcu.appr); vis('loc_led',S.fcu.loc);
   const fd=S.fcu.efis&&S.fcu.efis[0]?S.fcu.efis[0].fd:true; vis('fd1_led',fd);
   const blink=Math.floor(performance.now()/400)%2; vis('master_warning_on',S.warn.master===3&&!S.warn.silenced&&blink); vis('master_caution_on',S.warn.master===2&&!S.warn.silencedC);
   const gd=S.gearPos>0.98, tr=S.gearPos>0.02&&S.gearPos<0.98; for(const s of ['l','n','r']){ vis(s+'gear_down',gd); vis(s+'gear_unlk',tr); }
-  // night: panels go dark, the engraved labels and lit buttons keep a soft integral-lighting glow
-  const nt=!!FS.night, il=S.lt&&S.lt.integ!=null?S.lt.integ:1, em=nt?il*0.07:0, col=nt?0.4:1; if(em!==D._em||col!==D._col){ D._em=em; D._col=col; for(const m of D.mats){ if(m.emissiveMap)m.emissive.setScalar(em); if(m.map)m.color.setScalar(col); } }
-  fcuTick();
+  night(); fcuTick();
 };
+// night: panels go dark, the engraved labels and lit buttons keep a soft integral-lighting glow
+function night(){
+  const nt=!!FS.night, il=S.lt&&S.lt.integ!=null?S.lt.integ:1, em=nt?il*0.07:0, col=nt?0.4:1; if(em!==D._em||col!==D._col){ D._em=em; D._col=col; for(const m of D.mats){ if(m.emissiveMap)m.emissive.setScalar(em); if(m.map)m.color.setScalar(col); } }
+}
+// 777: levers, yoke, MCP bar lights
+function upd777(P,rot,vis){ const c=S.ctl;
+  rot('LHThrottle',-(c.thr[0])*0.62); rot('RHThrottle',-(c.thr[1])*0.62);
+  rot('FlapLever',-0.32+(c.flapLever||0)*0.16); rot('SpdBrkLever',(c.sb||0)*0.6); rot('BrkLever',c.pbrk?0.5:0);
+  const gl=P.GearLever; if(gl){ gl.position.y=c.gear?-0.028:0; if(P['GearLever.001'])P['GearLever.001'].position.y=gl.position.y; }
+  const sx=c.sx||0, sy=c.sy||0, pz=-sy*0.07;
+  for(const n of ['Yoke','Yoke.001']){ const m=P[n]; if(m){ m.userData.hinge.rotation.z=-sx*1.2; m.position.z=pz; } }
+  if(P.Yokeshaft)P.Yokeshaft.userData.hinge.rotation.x=-sy*0.1;
+  rot('FD_toggle',(S.fcu.efis&&S.fcu.efis[0]&&S.fcu.efis[0].fd===false)?0:-0.5);
+  const v=S.ap.vert||'', l=S.ap.lat||'';
+  vis('AP_toggle',S.fcu.ap1||S.fcu.ap2); vis('AT_toggle',S.fcu.athr); vis('APP_toggle',S.fcu.appr); vis('LOC_toggle',S.fcu.loc);
+  vis('LNAV_toggle',l==='NAV'); vis('VNAV_toggle',v==='CLB'||v==='DES'); vis('FLCH_toggle',/^OP /.test(v)); vis('HDG_toggle',l==='HDG'); vis('ALT_toggle',/^ALT/.test(v)); vis('VS_toggle',v==='V/S');
+  const blink=Math.floor(performance.now()/400)%2; const w=S.warn.master===3&&!S.warn.silenced&&blink, ca=S.warn.master===2&&!S.warn.silencedC;
+  vis('MST_WRN_L',w); vis('MST_WRN_R',w); vis('MST_CTN_L',ca); vis('MST_CTN_R',ca); }
+// 777 MCP windows: the FlightGear digit strips are replaced by our own read-outs (white LCD digits)
+function mcpBuild(){ const P=D.parts, FCU=D.fcu, box=(names)=>{ const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9]; let n=0;
+    for(const nm of names){ const m=P[nm]; if(!m)continue; n++; m.visible=false; m.updateMatrixWorld(); m.geometry.computeBoundingBox(); const b=m.geometry.boundingBox.clone(); b.min.add(m.userData.hinge.position); b.max.add(m.userData.hinge.position); for(let i=0;i<3;i++){ lo[i]=Math.min(lo[i],b.min.getComponent(i)); hi[i]=Math.max(hi[i],b.max.getComponent(i)); } } return n?{lo,hi}:null; };
+  for(const nm of Object.keys(P))if(/\.(led\d|ledminus|ind)$/.test(nm)&&!/^(Mouse|ACP)/.test(nm))P[nm].visible=false;
+  const win=(names,draw)=>{ const b=box(names); if(!b)return; const w=b.hi[0]-b.lo[0]+0.004, h=Math.hypot(b.hi[1]-b.lo[1],b.hi[2]-b.lo[2])+0.003;
+    const cv=document.createElement('canvas'); cv.width=Math.round(w*12000); cv.height=Math.round(h*12000); const t=new THREE.CanvasTexture(cv);
+    const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,toneMapped:false}));
+    q.position.set((b.lo[0]+b.hi[0])/2,(b.lo[1]+b.hi[1])/2,(b.lo[2]+b.hi[2])/2+0.0008); q.rotation.x=-Math.atan2(b.hi[2]-b.lo[2],b.hi[1]-b.lo[1]); D.group.add(q);
+    FCU.push({cv,t,draw,key:'',col:'#eef3f6',glow:'#9fd2ff',bg:'#0b0c0d'}); };
+  win(['IAS.led1','IAS.led2','IAS.led3'],()=>S.fcu.spdMan?'':(S.fcu.mach?'.'+String(Math.round((S.fcu.machV||0.84)*1000)):String(Math.round(S.fcu.spd))));
+  win(['HDG.led1','HDG.led2','HDG.led3'],()=>String(Math.round(S.fcu.hdg)%360||360).padStart(3,'0'));
+  win(['VS.led1','VS.led2','VS.led3','VS.led4','VS.ledminus'],()=>{ const vv=S.fcu.vs; return S.ap.vert==='V/S'?(vv<0?'-':'+')+String(Math.abs(vv)):''; });
+  win(['ALT.led1','ALT.led2','ALT.led3','ALT.led4','ALT.led5'],()=>String(S.fcu.alt)); }
 })();
