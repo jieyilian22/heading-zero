@@ -52,3 +52,7 @@ Heading Zero is open source under the GNU General Public License, version 2 or l
   The project README notes parts of the flight deck were first published under CC-BY-NC 3.0 and later released
   under GPL-2.0 by IH-COL with Omega's consent. Plain white livery.
   Licences: models/fg-a380/gpl-2.0.txt, models/fg-a380deck/LICENSE-GPL2.txt
+- A220-300: exterior (PW1500G) and flight deck from the FlightGear Bombardier CSeries / A220 by ACJZA, Joshua Davidson,
+  Jonathan Redpath, D-ECHO, Pakistan-1, Wesley Ou and contributors (https://github.com/GodBoyBr/CSeries), GPL-2.0.
+  Plain white livery (airline titles and colours removed), cockpit lining darkened.
+  Licences: models/fg-a220/LICENSE-GPL2.txt, models/fg-a220deck/LICENSE-GPL2.txt

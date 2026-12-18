@@ -33,7 +33,7 @@ FS.audio={
 };
 
 /* ---------------- menu ---------------- */
-const FLEET=[['A320N','A320neo','Airbus',true],['A220','A220-300','Airbus'],['A21N','A321neo','Airbus',true],['A333','A330-300','Airbus',true],['A359','A350-900','Airbus'],['A388','A380-800','Airbus',true],['B738','737-800','Boeing',true],['B748','747-8','Boeing',true],['B77W','777-300ER','Boeing',true],['B789','787-9','Boeing',true]];
+const FLEET=[['A320N','A320neo','Airbus',true],['A220','A220-300','Airbus',true],['A21N','A321neo','Airbus',true],['A333','A330-300','Airbus',true],['A359','A350-900','Airbus'],['A388','A380-800','Airbus',true],['B738','737-800','Boeing',true],['B748','747-8','Boeing',true],['B77W','777-300ER','Boeing',true],['B789','787-9','Boeing',true]];
 function buildMenu(){
   $('acList').innerHTML=FLEET.map(([id,n,m,ok])=>`<button class="ac" data-id="${id}" aria-pressed="${id===opt.ac}" ${ok?'':'disabled'}>${n}<small>${ok?m+' · flyable':m+' · after review'}</small></button>`).join('');
   const aps=[...AIRPORTS].sort((a,b)=>(a.city||a.name).localeCompare(b.city||b.name));
@@ -73,7 +73,7 @@ function fillRwys(keep){
 }
 function summary(){
   const f=sim.APT[opt.from],t=sim.APT[opt.to]; const d=dist(f.lat,f.lon,t.lat,t.lon)/1852; const w=windFor();
-  const tmin=d/440*60+25; const range={A21N:3500,B738:2935,B748:7730,A388:8000,A333:6350,B77W:7370,B789:7530}[opt.ac]||3400; const m=sim.mass();
+  const tmin=d/440*60+25; const range={A220:3350,A21N:3500,B738:2935,B748:7730,A388:8000,A333:6350,B77W:7370,B789:7530}[opt.ac]||3400; const m=sim.mass();
   const lines=[
     ['ROUTE',`${f.icao} ${opt.depRwy||''} → ${t.icao} ${opt.arrRwy||''}`],
     ['DIST',`${Math.round(d)} NM · BLOCK ${String(Math.floor(tmin/60)).padStart(2,'0')}:${String(Math.round(tmin%60)).padStart(2,'0')}`],
@@ -329,7 +329,7 @@ function warnbar(){ const out=[]; const g=S.warn.gpws; if(g)out.push(`<div>${g}<
 const isBoe=()=>sim.AC.maker==='Boeing';
 const BNAME={'APPR':'APP','AP 1':'A/P CMD','AP 2':'A/P CMD R','A/THR':'A/T ARM','Sidestick':'Control column','Altitude knob':'Altitude knob','MASTER':'MASTER'};
 function ctlName(n){ return isBoe()&&BNAME[n]?BNAME[n]:n; }
-function apPanel(){ return isBoe()?'MCP':'FCU'; }
+function apPanel(){ return isBoe()?'MCP':sim.AC.id==='A220'?'FCP':'FCU'; }
 // pulsing ring on the real cockpit button that the step tip asks for (tap the ring to press it)
 let hlWant=null;
 function hlMesh(name){ const C=FS.cockpit; if(!C)return null; for(const o of C.clickables){ const d=o.userData.ctl; if(d&&d.name===name)return o; } return null; }

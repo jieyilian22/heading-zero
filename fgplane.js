@@ -8,7 +8,7 @@ function texLoad(f,base){ return new Promise(res=>{ new THREE.TextureLoader().lo
 async function gunzip(r){ const b=await r.arrayBuffer(), u=new Uint8Array(b,0,2); if(u[0]!==0x1f||u[1]!==0x8b)return b; if(typeof DecompressionStream==='undefined')throw new Error('no DecompressionStream'); return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
 // one geometry file per type; OFF aligns it with the flight model: main wheels under the reference point, wheel bottoms at y = -gearH
 // (the A321neo is the A320 with its fuselage plugs added; the 777-300ER is the FlightGear 777 by Franck VMD, GPL-2.0, white livery)
-const TYPES={A320N:{geo:'a320',off:[0,0.89,2.48]},A21N:{geo:'a321',off:[0,0.89,2.48]},B77W:{geo:'b77w',base:'models/fg-b777/',gz:true,off:[0,0.74,-7.0]},B789:{geo:'b789',base:'models/fg-b787/',gz:true,off:[0,-0.04,-2.13]},A333:{geo:'a333',base:'models/fg-a330/',gz:true,off:[0,0.16,-5.83]},B738:{geo:'b738',base:'models/fg-b738/',gz:true,off:[0,0.07,-0.29]},B748:{geo:'b748',base:'models/fg-b748/',gz:true,off:[0,0.06,-3.8]},A388:{geo:'a380',base:'models/fg-a380/',gz:true,off:[0,-6.16,-42.0]}};
+const TYPES={A320N:{geo:'a320',off:[0,0.89,2.48]},A220:{geo:'a220',base:'models/fg-a220/',gz:true,off:[0,2.84,0.55]},A21N:{geo:'a321',off:[0,0.89,2.48]},B77W:{geo:'b77w',base:'models/fg-b777/',gz:true,off:[0,0.74,-7.0]},B789:{geo:'b789',base:'models/fg-b787/',gz:true,off:[0,-0.04,-2.13]},A333:{geo:'a333',base:'models/fg-a330/',gz:true,off:[0,0.16,-5.83]},B738:{geo:'b738',base:'models/fg-b738/',gz:true,off:[0,0.07,-0.29]},B748:{geo:'b748',base:'models/fg-b748/',gz:true,off:[0,0.06,-3.8]},A388:{geo:'a380',base:'models/fg-a380/',gz:true,off:[0,-6.16,-42.0]}};
 const loads={}; const texP={};
 P.load=function(id){ id=TYPES[id]?id:'A320N'; return loads[id]||(loads[id]=loadGeo(TYPES[id]).then(r=>{ r.userData.ac=id; return r; })); };
 function texsFor(T){ const b=T.base||BASE; if(!texP[b])texP[b]=(async()=>{ const map=T.base?await fetch(b+'tex.json').then(r=>r.json()):TEX; const t={}; await Promise.all(Object.entries(map).map(async([k,f])=>{ t[k]=await texLoad(f,b); })); return t; })(); return texP[b]; }
@@ -50,6 +50,7 @@ const LIVERY={
   a333:{title:{z:[-20.8,-6.2],y:[1.5,2.55]},fin:{z:[24.0,38.0],y:[3.0,11.5],e:[31.9,7.5],r:1.25}},
   b77w:{title:{z:[-26.0,-7.6],y:[1.55,2.8]},fin:{z:[32.6,43.6],y:[3.4,12.6],e:[39.9,8.6],r:1.65},finAll:true},
   b789:{title:{z:[-23.2,-6.6],y:[2.9,4.08]},fin:{z:[21.5,35.0],y:[4.3,13.5],e:[29.3,8.3],r:1.3}},
+  a220:{title:{z:[-13.5,-5.0],y:[-1.15,-0.62]},fin:{z:[10.2,18.5],y:[0.0,5.7],e:[15.6,3.0],r:0.75}},
   b738:{title:{z:[-14.2,-3.4],y:[1.42,2.12]},fin:{z:[9.0,21.6],y:[2.2,9.95],e:[15.3,6.0],r:1.1}},
   b748:{title:{z:[-28.0,-14.0],y:[3.75,4.75]},fin:{z:[26.0,46.6],y:[4.0,14.35],e:[36.3,9.0],r:1.7}},
   a380:{title:{z:[14.0,36.0],y:[8.55,9.95]},fin:{z:[60.6,82.6],y:[9.5,24.0],e:[71.6,16.5],r:2.0}}};
