@@ -391,7 +391,12 @@ W.update=function(camera,dt,view){ W._dt=dt;
   { const alt=Math.max(0,S.alt); const t=W.tod||{vis:90000}; scene.fog.far=Math.min(380000,t.vis*(1+alt/2500)); scene.fog.near=Math.min(60000,2000+alt*3); }
   sky.position.copy(camera.position);
   // sun + shadow follow
-  const sd=W.sunDir||new THREE.Vector3(0,1,0); sun.position.copy(ap).addScaledVector(sd,200); sun.target.position.copy(ap);
+  const sd=W.sunDir||new THREE.Vector3(0,1,0); const DKs=FS.fgDeck, tight=!!(DKs&&DKs.active&&DKs.group), sc=sun.shadow.camera;
+  if(tight){ // cockpit: small, sharp shadow box round the flight deck so window frames throw real shadows on the panels
+    const c=DKs.group.localToWorld(new THREE.Vector3(0,0.2,-16.3)); sun.position.copy(c).addScaledVector(sd,20); sun.target.position.copy(c);
+    if(!W._tightSh){ W._tightSh=true; sc.left=-2.2;sc.right=2.2;sc.top=2.2;sc.bottom=-2.2;sc.near=15;sc.far=25; sun.shadow.bias=-0.00005; sun.shadow.normalBias=0.004; sun.shadow.radius=3; sc.updateProjectionMatrix(); } }
+  else { sun.position.copy(ap).addScaledVector(sd,200); sun.target.position.copy(ap);
+    if(W._tightSh){ W._tightSh=false; sc.left=-45;sc.right=45;sc.top=45;sc.bottom=-45;sc.near=1;sc.far=400; sun.shadow.bias=-0.0004; sun.shadow.normalBias=0; sun.shadow.radius=1; sc.updateProjectionMatrix(); } }
   // clouds wrap around aircraft
   const ge=S.d?S.d.gElev:0; const base=(W.cloudBase||1500)+ge; for(const c of clouds){ if(!c.visible)continue; const u=c.userData; let x=u.x-((ap.x%40000)+40000)%40000, z=u.z-((ap.z%40000)+40000)%40000; x=((x+20000)%40000+40000)%40000-20000; z=((z+20000)%40000+40000)%40000-20000; c.position.set(ap.x+x,base+u.j*500,ap.z+z); }
   // control surfaces
