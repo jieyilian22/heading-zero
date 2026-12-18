@@ -44,3 +44,6 @@ Heading Zero is open source under the GNU General Public License, version 2 or l
 - 737-800: exterior (CFM56-7B) and flight deck from the FlightGear Boeing 737-800YV by YV3399 and contributors
   (https://github.com/YV3399/737-800YV), GPL-2.0. Plain white livery (house colours removed); the cockpit lining is
   recoloured a little darker. Licences: models/fg-b738/LICENSE-GPL2.txt, models/fg-b737deck/LICENSE-GPL2.txt
+- 747-8: exterior (GEnx-2B) and flight deck from the FlightGear Boeing 747-8 by FirstOfficerDelta and contributors
+  (https://github.com/FirstOfficerDelta/747-8i), GPL-2.0. Plain white livery (red placards removed).
+  Licences: models/fg-b748/LICENSE-GPL2.txt, models/fg-b748deck/LICENSE-GPL2.txt

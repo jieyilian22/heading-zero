@@ -50,7 +50,12 @@ const PROFILES={A320N:Object.assign({},AC),
   B738:Object.assign({},AC,{id:'B738',name:'737-800',maker:'Boeing',engine:'CFM56-7B26',S:124.6,span:35.79,len:39.47,oew:41413,mtow:79010,mlw:66361,mzfw:62732,fuelCap:20894,
     thrust:117000,vmo:340,mmo:0.82,ceiling:41000,cd0:0.0185,e:0.80,cla:5.4,cl0:0.22,clmax:1.36,gearH:3.0,eyeH:5.2,tailstrike:11,wheelbase:15.6,pax:189,deckZ:0,
     confs:[['UP',0,0,0,0,0,999],['1',18,1,0.10,0.30,0.004,250],['2',18,2,0.14,0.36,0.006,250],['5',18,5,0.24,0.52,0.010,250],['10',18,10,0.40,0.72,0.016,210],['15',18,15,0.52,0.88,0.022,200],['25',25,25,0.74,1.12,0.036,190],['30',25,30,0.86,1.26,0.046,175],['40',25,40,1.0,1.40,0.060,162]],
-    leverToConf:[0,1,2,3,4,5,6,7,8],abLever:[0,3,5,6,7]})};
+    leverToConf:[0,1,2,3,4,5,6,7,8],abLever:[0,3,5,6,7]}),
+  // Boeing 747-8 Intercontinental (4 x GEnx-2B67; the sim flies two engine channels, so thrust is per pair). Flaps UP, 1, 5, 10, 20, 25, 30
+  B748:Object.assign({},AC,{id:'B748',name:'747-8',maker:'Boeing',engine:'GEnx-2B67',S:554,span:68.4,len:76.3,oew:220128,mtow:447696,mlw:312072,mzfw:295289,fuelCap:191000,
+    thrust:592000,vmo:365,mmo:0.90,ceiling:43100,cd0:0.0172,e:0.80,cla:5.5,cl0:0.22,clmax:1.36,gearH:5.6,eyeH:8.7,tailstrike:10,wheelbase:29.7,pax:410,deckZ:0,
+    confs:[['UP',0,0,0,0,0,999],['1',20,1,0.12,0.33,0.005,280],['5',20,5,0.32,0.62,0.012,260],['10',20,10,0.46,0.80,0.018,240],['20',27,20,0.72,1.10,0.034,230],['25',27,25,0.86,1.26,0.046,205],['30',27,30,0.98,1.40,0.058,180]],
+    leverToConf:[0,1,2,3,4,5,6],abLever:[0,2,4,5,6]})};
 for(const p of Object.values(PROFILES))p.ar=p.span*p.span/p.S;
 // flap lever helpers: Airbus-style stage n (0 up .. 4 landing) -> this type's lever stop, last stop, stop name
 function flapL(n){ return (AC.abLever||[0,1,2,3,4])[n]; }
