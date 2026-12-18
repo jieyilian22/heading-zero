@@ -33,12 +33,16 @@ const PROFILES={A320N:Object.assign({},AC),
   A21N:Object.assign({},AC,{id:'A21N',name:'A321neo',engine:'CFM LEAP-1A32',S:122.4,len:44.51,oew:50300,mtow:97000,mlw:79200,mzfw:75600,fuelCap:26000,
     thrust:143050,cd0:0.0182,clmax:1.36,tailstrike:9.7,wheelbase:16.91,pax:206,deckZ:-4.27,
     confs:[['0',0,0,0,0,0,999],['1',18,0,0.10,0.35,0.006,235],['1+F',18,10,0.38,0.74,0.015,225],['2',22,14,0.58,0.95,0.025,215],['3',22,21,0.78,1.15,0.037,195],['FULL',27,34,1.02,1.45,0.060,190]]}),
-  // Boeing 777-300ER (GE90-115B). Flap detents UP, 1, 5, 15, 20, 30; the game's five lever stops are UP, 5, 15, 20, 30
+  // Boeing 777-300ER (GE90-115B). Seven flap detents UP, 1, 5, 15, 20, 25, 30
   B77W:Object.assign({},AC,{id:'B77W',name:'777-300ER',maker:'Boeing',engine:'GE90-115B',S:436.8,span:64.8,len:73.86,oew:167800,mtow:351500,mlw:251300,mzfw:237700,fuelCap:145500,
     thrust:513000,vmo:330,mmo:0.89,ceiling:43100,cd0:0.0165,e:0.82,cla:5.5,cl0:0.22,clmax:1.36,gearH:5.0,eyeH:8.2,tailstrike:8.5,wheelbase:31.22,pax:396,deckZ:0,
-    confs:[['UP',0,0,0,0,0,999],['1',20,0,0.12,0.33,0.005,255],['5',20,5,0.32,0.62,0.012,235],['15',20,15,0.55,0.92,0.024,215],['20',27,20,0.72,1.10,0.034,195],['30',27,30,0.98,1.40,0.058,170]],
-    leverToConf:[0,2,3,4,5]})};
+    confs:[['UP',0,0,0,0,0,999],['1',20,0,0.12,0.33,0.005,255],['5',20,5,0.32,0.62,0.012,235],['15',20,15,0.55,0.92,0.024,215],['20',27,20,0.72,1.10,0.034,195],['25',27,25,0.86,1.26,0.046,180],['30',27,30,0.98,1.40,0.058,170]],
+    leverToConf:[0,1,2,3,4,5,6],abLever:[0,2,3,4,6]})};
 for(const p of Object.values(PROFILES))p.ar=p.span*p.span/p.S;
+// flap lever helpers: Airbus-style stage n (0 up .. 4 landing) -> this type's lever stop, last stop, stop name
+function flapL(n){ return (AC.abLever||[0,1,2,3,4])[n]; }
+function flapMax(){ return AC.leverToConf.length-1; }
+function flapName(L,up){ L=Math.max(0,Math.min(flapMax(),Math.round(L||0))); if(L===0)return up||AC.maker==='Boeing'?'UP':'0'; return AC.confs[AC.leverToConf[L]][0]; }
 function setAircraft(id){ const p=PROFILES[id]||PROFILES.A320N; Object.assign(AC,p); return AC; }
 
 /* ---------- Airports ---------- */
@@ -122,11 +126,11 @@ function speeds(){
   V.S=1.23*vs1g(0,m); V.F=1.22*vs1g(3,m);
   V.vls=(S.onGround||S.fms.phase==='TAKEOFF'?1.13:1.23)*vs1g(Math.round(S.flap),m);
   if(Math.round(S.flap)===0)V.vls=Math.max(V.vls,1.28*vs1g(0,m));
-  V.vapp=1.23*vs1g(5,m)+5; V.vaprot=1.07*vs1g(ci,m); V.vamax=1.0*vs1g(ci,m);
+  V.vapp=1.23*vs1g(AC.confs.length-1,m)+5; V.vaprot=1.07*vs1g(ci,m); V.vamax=1.0*vs1g(ci,m);
   const vfe=AC.confs[ci][6]; const ias=S.d?S.d.ias:0;
   const mmoIas=S.d?AC.mmo*S.d.a/KT*Math.sqrt(S.d.rho/1.225):999;
   V.vmax=Math.min(AC.vmo,mmoIas,vfe,S.gearPos>0.05?280:999);
-  V.vfeNext=ci<5?AC.confs[AC.leverToConf[Math.min(4,S.ctl.flapLever+1)]][6]:null;
+  V.vfeNext=ci<AC.confs.length-1?AC.confs[AC.leverToConf[Math.min(flapMax(),S.ctl.flapLever+1)]][6]:null;
   return V;
 }
 
@@ -194,7 +198,7 @@ function systems(dt,d){
   // gear
   const gTarget=S.ctl.gear; if(!(S.onGround&&gTarget===0)&&h.g>1500)S.gearPos=approach(S.gearPos,gTarget,dt/9);
   // spoilers / speedbrake
-  let sbEff=S.ctl.sb; if(S.flap>=4.6||S.ap.aFloor)sbEff=0;
+  let sbEff=S.ctl.sb; if(S.flap>=AC.confs.length-1.4||S.ap.aFloor)sbEff=0;
   if(S.gndSplr)sbEff=1;
   S.spoiler=approach(S.spoiler,(h.g>1500||h.b>1500||h.y>1500)?sbEff:S.spoiler,dt*1.5);
   // brake temps
@@ -202,7 +206,7 @@ function systems(dt,d){
 }
 function confTarget(d){
   const L=S.ctl.flapLever;
-  if(L===1){ const ias=d.ias; if(S.onGround)return 2; if(S.flap>1.5&&ias<210)return 2; if(Math.round(S.flap)===2&&ias>=210)return 1; return S.flap>1.5&&ias<210?2:1; }
+  if(L===1&&AC.maker!=='Boeing'){ const ias=d.ias; if(S.onGround)return 2; if(S.flap>1.5&&ias<210)return 2; if(Math.round(S.flap)===2&&ias>=210)return 1; return S.flap>1.5&&ias<210?2:1; }
   return AC.leverToConf[L];
 }
 
@@ -210,7 +214,7 @@ function confTarget(d){
 function managedSpeed(d,V){
   const ph=S.fms.phase; const altFt=S.alt/FT; const ci=Math.round(S.flap);
   if(ph==='TAKEOFF'||ph==='GO AROUND'){ if(S.ap.vert==='SRS')return Math.max((S.fms.v2||V.vls+10)+10,0); }
-  if(ph==='APPROACH'){ if(ci===0)return V.gd; if(ci<=2&&S.ctl.flapLever===1)return V.S; if(ci<=3&&S.ctl.flapLever===2)return V.F; return S.fms.vappMan||V.vapp; }
+  if(ph==='APPROACH'){ if(ci===0)return V.gd; if(ci<=2&&S.ctl.flapLever===flapL(1))return V.S; if(ci<=3&&S.ctl.flapLever===flapL(2))return V.F; return S.fms.vappMan||V.vapp; }
   if(altFt<10000-200&&(ph==='CLIMB'||ph==='DESCENT'||ph==='TAKEOFF'))return Math.max(250,V.gd);
   const casM=0.78*d.a/KT*Math.sqrt(d.rho/1.225);
   return Math.max(V.gd,Math.min(ph==='CRUISE'?casM:Math.min(290,casM),V.vmax-5));
@@ -525,7 +529,7 @@ function warnings(dt,d,V){
   if(!S.onGround){
     if(d.ias>V.vmax+4)list.push({lvl:3,txt:'OVERSPEED',sub:'VMAX '+Math.round(V.vmax),aural:'crc'});
     if(d.stalled&&S.mode==='study')list.push({lvl:3,txt:'STALL',aural:'stall'});
-    if(ra<750&&S.gearPos<0.95&&d.vs<0&&S.flap>=4&&ph!=='TAKEOFF')list.push({lvl:3,txt:'L/G GEAR NOT DOWN',aural:'crc'});
+    if(ra<750&&S.gearPos<0.95&&d.vs<0&&S.flap>=AC.confs.length-2&&ph!=='TAKEOFF')list.push({lvl:3,txt:'L/G GEAR NOT DOWN',aural:'crc'});
   } else {
     if(S.ctl.thr.some(x=>x>0.75)&&ph!=='DONE'&&d.ias<100){
       if(S.flap<1.5||S.flap>4.5)list.push({lvl:3,txt:'CONFIG',sub:'FLAPS NOT IN T.O CONFIG',aural:'crc'});
@@ -585,12 +589,12 @@ function setup(opt){
   } else if(start==='final'){
     const r=f.arrRwy; const dd=12*1852; const p=dest(r.thrLat,r.thrLon,wrap360(r.hdg+180),dd-300);
     S.lat=p[0];S.lon=p[1];S.alt=r.elev+dd*Math.tan(3*DEG); S.fuel=Math.min(S.fuel,reserve+600);
-    poweredUp(); S.onGround=false;S.airborneOnce=true; S.gearPos=1;S.ctl.gear=1;S.ctl.flapLever=3;S.flap=4;
+    poweredUp(); S.onGround=false;S.airborneOnce=true; S.gearPos=1;S.ctl.gear=1;S.ctl.flapLever=flapL(3);S.flap=AC.leverToConf[flapL(3)];
     const spd=V.vapp+15; setAtt(r.hdg,2,0); const gamma=-3*DEG; S.v.set(Math.sin(r.hdg*DEG)*Math.cos(gamma),Math.sin(gamma),-Math.cos(r.hdg*DEG)*Math.cos(gamma)).multiplyScalar(spd*KT);
     S.ctl.thr=[DET.CL,DET.CL]; S.fcu.athr=true; S.fcu.alt=Math.round((r.elev/FT+3000)/100)*100; S.fcu.hdg=Math.round(r.hdg);
     f.phase='APPROACH'; f.leg=f.route.length-1; S.ctl.sbArm=true; S.ctl.abrk=1;
     if(S.mode!=='study'){S.fcu.appr=true;S.fcu.efis[0].ls=true;S.fcu.ap1=true;S.ap.lat='LOC';S.ap.vert='G/S';}
-    else {S.fcu.efis[0].ls=true;S.ap.lat='HDG';S.ap.vert='V/S';S.fcu.vs=-700;S.ctl.flapLever=2;S.flap=3;}
+    else {S.fcu.efis[0].ls=true;S.ap.lat='HDG';S.ap.vert='V/S';S.fcu.vs=-700;S.ctl.flapLever=flapL(2);S.flap=AC.leverToConf[flapL(2)];}
     S.law.gammaT=gamma;
   } else if(start==='explore'){ // airborne near the city's landmarks, small-plane speed
     const ap=f.from, all=FS.landmarks&&FS.landmarks.list||[]; let lms=all.filter(l=>dist(ap.lat,ap.lon,l.lat,l.lon)<45e3);
@@ -620,9 +624,9 @@ function poweredUp(){
   const V=speeds_static(); fillPerf(V);
 }
 function fillPerf(V){ const f=S.fms; const m=mass(); const vs=vs1g(2,m); f.v2=Math.round(1.13*vs);f.vr=f.v2-4;f.v1=f.vr-3;f.flex=f.flex||(S.mode!=='study'?50:null); f.flapsTo=1; f.vappMan=null; }
-function readyForTakeoff(V){ poweredUp(); S.ctl.flapLever=1;S.flap=2; S.ctl.pbrk=true; S.ctl.sbArm=true; S.ctl.abrk=3; S.lt.nose=2; S.engMode='NORM'; S.fcu.athr=false; S.fms.flex=50; S.lt.land=[1,1];S.lt.strobe=2; S.ap.vert='SRS';S.ap.lat='RWY';
+function readyForTakeoff(V){ poweredUp(); S.ctl.flapLever=flapL(1);S.flap=AC.maker==='Boeing'?AC.leverToConf[flapL(1)]:2; S.ctl.pbrk=true; S.ctl.sbArm=true; S.ctl.abrk=3; S.lt.nose=2; S.engMode='NORM'; S.fcu.athr=false; S.fms.flex=50; S.lt.land=[1,1];S.lt.strobe=2; S.ap.vert='SRS';S.ap.lat='RWY';
   if(S.mode==='study'){ S.fms.v1=S.fms.vr=S.fms.v2=null; S.fms.flex=null; S.ctl.flapLever=0;S.flap=0; S.ctl.sbArm=false;S.ctl.abrk=0;S.lt.land=[0,0];S.lt.strobe=1;S.lt.nose=1;S.ap.vert='';} }
 function coldDark(){ const s=S; s.elec.ext=false; s.elec.extAvail=true; s.ctl.pbrk=true; s.ctl.flapLever=0;s.flap=0; s.fms.v1=s.fms.vr=s.fms.v2=null;s.fms.flex=null; s.signs.smoke=true; s.lt.dome=1; s.fcu.efis.forEach(e=>e.fd=true); s.fms.crzFLEntered=false; }
 
-FS.sim={AC,APT,S,setup,setAircraft,PROFILES,step,att,setAtt,isa,dist,brg,dest,enu,speeds,mass,leverTf,leverName,DET,confAt,routeBuild,apDisconnect,athrDisconnect,apEngaged,fillPerf,groundElev,ilsGeom,wrap360,wrap180,clamp,lerp,KT,FT,DEG,G,RE};
+FS.sim={flapL,flapMax,flapName,AC,APT,S,setup,setAircraft,PROFILES,step,att,setAtt,isa,dist,brg,dest,enu,speeds,mass,leverTf,leverName,DET,confAt,routeBuild,apDisconnect,athrDisconnect,apEngaged,fillPerf,groundElev,ilsGeom,wrap360,wrap180,clamp,lerp,KT,FT,DEG,G,RE};
 })();

@@ -130,7 +130,7 @@ function night(){
 // 777: levers, yoke, MCP bar lights
 function upd777(P,rot,vis){ const c=S.ctl;
   rot('LHThrottle',-(c.thr[0])*0.62); rot('RHThrottle',-(c.thr[1])*0.62);
-  rot('FlapLever',-0.32+(c.flapLever||0)*0.16); rot('SpdBrkLever',(c.sb||0)*0.6); rot('BrkLever',c.pbrk?0.5:0);
+  rot('FlapLever',-0.32+(c.flapLever||0)/FS.sim.flapMax()*0.64); rot('SpdBrkLever',(c.sb||0)*0.6); rot('BrkLever',c.pbrk?0.5:0);
   const gl=P.GearLever; if(gl){ gl.position.y=c.gear?-0.028:0; if(P['GearLever.001'])P['GearLever.001'].position.y=gl.position.y; }
   const sx=c.sx||0, sy=c.sy||0, pz=-sy*0.07;
   for(const n of ['Yoke','Yoke.001']){ const m=P[n]; if(m){ m.userData.hinge.rotation.z=-sx*1.2; m.position.z=pz; } }

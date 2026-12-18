@@ -260,7 +260,7 @@ function build(){
   TP.label('FLAPS',0.17,0.165,0.0075,'#fff','center',true); ['0','1','2','3','FULL'].forEach((n,i)=>TP.label(n,0.2,0.13-i*0.035,0.0068,'#fff','left',true));
   const flH=box(0.03,0.02,0.035,0xe0e0e0,flG,0,0,0.03);
   updaters.push(()=>{ flG.position.y=0.13-S.ctl.flapLever*0.035; });
-  reg(flG,{name:'Flap lever',hint:'Click upper/lower half or F / V keys',click:(btn,pt)=>{FS.input.flaps(pt&&pt.y>0?-1:1);},wheel:d=>FS.input.flaps(d>0?-1:1),value:()=>['0','1','2','3','FULL'][S.ctl.flapLever]});
+  reg(flG,{name:'Flap lever',hint:'Click upper/lower half or F / V keys',click:(btn,pt)=>{FS.input.flaps(pt&&pt.y>0?-1:1);},wheel:d=>FS.input.flaps(d>0?-1:1),value:()=>FS.sim.flapName(S.ctl.flapLever)});
   // pitch trim wheels
   for(const s of [-1,1]){ const w=cyl(0.07,0.07,0.025,0x2b2d30,TP.group,24); w.rotation.z=Math.PI/2; w.position.set(s*0.215,0.02,0.02); const m=box(0.004,0.01,0.02,0xffffff,w,0,0.072,0); reg(w,{name:'Pitch trim wheel',hint:'Scroll: set takeoff THS (autotrim in flight)',wheel:d=>{S.ctl.thsTrim=clamp(Math.round((S.ctl.thsTrim+d*0.1)*10)/10,-4,13.5);},value:()=>(S.ctl.thsTrim>=0?'UP ':'DN ')+Math.abs(S.ctl.thsTrim).toFixed(1)}); updaters.push(()=>{w.rotation.x=FS.disp.thsDeg(S)*0.3;}); }
   // engine masters + mode
@@ -384,7 +384,9 @@ function update(now){
     for(const sc of screens){ const g=sc.g,W=sc.c.width,H=sc.c.height;
       const pw=sc.kind==='pfd'?(sc.side===0?S.elec.dc:S.elec.ac):sc.kind==='ewd'?S.elec.dc:sc.kind==='isis'?S.elec.dc:S.elec.ac;
       if(!pw){g.fillStyle='#000';g.fillRect(0,0,W,H);sc.t.needsUpdate=true;continue;}
-      if(sc.kind==='pfd')D.pfd(g,W,H,S,sc.side); else if(sc.kind==='nd')D.nd(g,W,H,S,sc.side); else if(sc.kind==='ewd')D.ewd(g,W,H,S); else if(sc.kind==='sd')D.sd(g,W,H,S,sdPage.page); else if(sc.kind==='mcdu')D.mcdu(g,W,H,S,sc.mcdu); else if(sc.kind==='isis')D.isis(g,W,H,S);
+      const B=sim.AC.maker==='Boeing'&&FS.dispB; // Boeing types get Boeing-style PFD, ND, EICAS and lower MFD
+      if(B&&sc.kind==='pfd')B.pfd(g,W,H,S,sc.side); else if(B&&sc.kind==='nd')B.nd(g,W,H,S,sc.side); else if(B&&sc.kind==='ewd')B.eicas(g,W,H,S); else if(B&&sc.kind==='sd')B.mfd(g,W,H,S);
+      else if(sc.kind==='pfd')D.pfd(g,W,H,S,sc.side); else if(sc.kind==='nd')D.nd(g,W,H,S,sc.side); else if(sc.kind==='ewd')D.ewd(g,W,H,S); else if(sc.kind==='sd')D.sd(g,W,H,S,sdPage.page); else if(sc.kind==='mcdu')D.mcdu(g,W,H,S,sc.mcdu); else if(sc.kind==='isis')D.isis(g,W,H,S);
       sc.t.needsUpdate=true; }
   }
   const dome=root.userData.dome; if(dome)dome.intensity=[0,0.5,1.1][S.lt.dome]*(FS.night?1:0.3);

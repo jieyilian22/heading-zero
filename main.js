@@ -159,7 +159,7 @@ function updateCamera(dt){
 const keys={}; const raycaster=new THREE.Raycaster(); const mouse=new THREE.Vector2();
 FS.input={
   gear(){ if(S.ctl.gear===1&&S.onGround){toast('Gear lever locked: weight on wheels');return;} S.ctl.gear=S.ctl.gear?0:1; FS.audio.click(); },
-  flaps(d){ S.ctl.flapLever=clamp(S.ctl.flapLever+d,0,4); FS.audio.click(); },
+  flaps(d){ S.ctl.flapLever=clamp(S.ctl.flapLever+d,0,sim.flapMax()); FS.audio.click(); },
   thrustStep(d){ const det=[0,0.6,0.8,1]; let v=S.ctl.thr[0]; let i=det.findIndex(x=>x>v+0.01); if(d>0){S.ctl.thr=[i<0?1:det[i],i<0?1:det[i]];} else {const j=[...det].reverse().find(x=>x<v-0.01);S.ctl.thr=[j==null?-1:Math.max(j,S.onGround?-1:0),j==null?-1:Math.max(j,S.onGround?-1:0)];} FS.audio.click(); },
   thrustDrag(dy){ let v=S.ctl.thr[0]-dy*0.006; v=snap(v); if(!S.onGround)v=Math.max(0,v); S.ctl.thr=[v,v]; }
 };
@@ -199,7 +199,7 @@ function casualManage(){ const d=S.d, f=S.fms, ap=sim.apEngaged(); if(!f.to)retu
   if(ap&&f.phase==='CRUISE'&&d.tdDist!=null&&d.tdDist<=22&&S.fcu.alt>f.to.elev+3500){ const a=Math.ceil((f.to.elev+3000)/1000)*1000; S.fcu.alt=a; S.ap.vert='DES'; tip('Top of descent','The autopilot is starting down to '+a.toLocaleString()+' ft. Airliners start descending about 3 nautical miles back for every 1,000 ft they need to lose.'); }
   if(f.phase==='APPROACH'&&!S.fcu.appr&&ap){ S.fcu.appr=true; S.fcu.efis[0].ls=true; tip('Approach armed','The autopilot will now catch the ILS: a radio beam that guides the plane to the runway, left-right (localiser) and down (glideslope).'); }
   { const il=d.ils; if(ap&&S.fcu.appr&&il&&il.inRange&&(S.ap.lat==='LOC'||S.ap.lat==='LOC*')&&!['G/S','G/S*','FLARE','ROLL OUT'].includes(S.ap.vert)&&il.gsDots<-0.25&&il.dGpi>0){ if(S.ap.vert!=='V/S'||S.fcu.vs>-1500){ S.ap.vert='V/S'; S.fcu.vs=-1800; S.fcu.alt=Math.round((f.to.elev+800)/100)*100; S._abovePath=1; } S.ctl.sb=0.5; } else if(S._abovePath&&(S.ap.vert==='G/S*'||S.ap.vert==='G/S')){ S._abovePath=0; S.ctl.sb=0; } }
-  if(f.phase==='APPROACH'||S.ap.vert==='G/S'||S.ap.vert==='G/S*'){ const tg=d.togo; const want=tg<5.5?4:tg<7.5?3:tg<10?2:tg<13?1:0; if(want>S.ctl.flapLever){ S.ctl.flapLever=want; toast('Flaps '+['UP','1','2','3','FULL'][want]+(opt.mode==='casual'?' (set for you: press F to do it yourself)':'')); }
+  if(f.phase==='APPROACH'||S.ap.vert==='G/S'||S.ap.vert==='G/S*'){ const tg=d.togo; const want=tg<5.5?4:tg<7.5?3:tg<10?2:tg<13?1:0; const wl=sim.flapL(want); if(wl>S.ctl.flapLever){ S.ctl.flapLever=wl; toast('Flaps '+sim.flapName(wl,1)+(opt.mode==='casual'?' (set for you: press F to do it yourself)':'')); }
     if(tg<8&&S.ctl.gear===0){ S.ctl.gear=1; toast('Landing gear down'+(opt.mode==='casual'?' (set for you: G does it yourself)':'')); tip('Gear down','The wheels take about 15 seconds to come down. Pilots lower them around 2,000 ft above the runway.'); }
     if(tg<8&&!S.ctl.sbArm){ S.ctl.sbArm=true; } if(tg<8&&!S.ctl.abrk&&!S._abrkSet){ S.ctl.abrk=2; S._abrkSet=1; } }
 }
@@ -338,7 +338,7 @@ function helper(){
   else if(f.phase==='CLIMB'&&S.ctl.flapLever>0&&d.ias>(d.V.S||200))m=`Flaps up ${k('V')}`;
   else if(f.phase==='CRUISE')m=`Cruising. ${k('T')} speeds up time. Descent starts automatically near T/D, or set a lower altitude on the FCU and click the ALT knob`;
   else if(f.phase==='DESCENT')m=`Descending. Arm the approach: click APPR on the glareshield (FCU)`;
-  else if(f.phase==='APPROACH'&&!S.onGround){ if(!S.fcu.appr)m=`Click APPR on the FCU to capture the localiser and glideslope. Fly through the magenta rings`; else if(S.ctl.flapLever<2&&d.togo<14)m=`Flaps ${k('F')} as speed reduces (F speed shown on the tape)`; else if(!S.ctl.gear&&d.togo<8)m=`Gear down ${k('G')}`; else if(S.ctl.flapLever<4&&d.togo<6)m=`Flaps FULL ${k('F')}, arm spoilers ${k('J')}`; else if(ra<60&&ra>2)m=sim.apEngaged()?'Autoland: hands off, idle thrust follows "RETARD"':`Flare: ease back ${k('↓')}, thrust idle ${k('S')}`; else m=sim.apEngaged()?'Autopilot is flying the ILS. Watch the PFD':`Keep the diamonds centred, aim for the PAPI showing two red, two white`; }
+  else if(f.phase==='APPROACH'&&!S.onGround){ if(!S.fcu.appr)m=`Click APPR on the FCU to capture the localiser and glideslope. Fly through the magenta rings`; else if(S.ctl.flapLever<sim.flapL(2)&&d.togo<14)m=`Flaps ${k('F')} as speed reduces (F speed shown on the tape)`; else if(!S.ctl.gear&&d.togo<8)m=`Gear down ${k('G')}`; else if(S.ctl.flapLever<sim.flapMax()&&d.togo<6)m=`Flaps ${sim.flapName(sim.flapMax())} ${k('F')}, arm spoilers ${k('J')}`; else if(ra<60&&ra>2)m=sim.apEngaged()?'Autoland: hands off, idle thrust follows "RETARD"':`Flare: ease back ${k('↓')}, thrust idle ${k('S')}`; else m=sim.apEngaged()?'Autopilot is flying the ILS. Watch the PFD':`Keep the diamonds centred, aim for the PAPI showing two red, two white`; }
   else if(S.onGround&&S.airborneOnce)m=`Reverse ${k('U')} and brakes ${k('Space')} until stopped`;
   el.innerHTML=m; el.style.display=m?'block':'none';
 }
@@ -360,7 +360,7 @@ function flowPanel(){
     ['AFTER TAKEOFF',[
       ['Positive climb: gear UP',S.gearPos<0.05&&S.airborneOnce],['At LVR CLB: thrust CL',S.airborneOnce&&Math.abs(S.ctl.thr[0]-0.6)<0.02],['AP 1: ON',S.fcu.ap1||S.fcu.ap2],['Flaps 0 above S speed',S.airborneOnce&&S.flap<0.05]]],
     ['APPROACH AND LANDING',[
-      ['PERF APPR: QNH, VAPP checked',f.phase==='APPROACH'],['FCU: APPR, then AP 2 for CAT 3 DUAL',S.fcu.appr],['Flaps 1, 2 at green dot / S / F',S.ctl.flapLever>=2],['Gear DOWN, flaps 3, FULL',S.gearPos>0.98&&S.ctl.flapLever===4],['Spoilers ARM, AUTO BRK LO/MED',S.ctl.sbArm&&S.ctl.abrk>0&&S.ctl.abrk<3],['LDG MEMO all green',S.gearPos>0.98&&S.flap>4.95&&S.ctl.sbArm]]]
+      ['PERF APPR: QNH, VAPP checked',f.phase==='APPROACH'],['FCU: APPR, then AP 2 for CAT 3 DUAL',S.fcu.appr],['Flaps 1, 2 at green dot / S / F',S.ctl.flapLever>=sim.flapL(2)],['Gear DOWN, flaps 3, FULL',S.gearPos>0.98&&S.ctl.flapLever===sim.flapMax()],['Spoilers ARM, AUTO BRK LO/MED',S.ctl.sbArm&&S.ctl.abrk>0&&S.ctl.abrk<3],['LDG MEMO all green',S.gearPos>0.98&&S.flap>4.95&&S.ctl.sbArm]]]
   ];
   el.innerHTML='<h3>A320neo procedures</h3>'+items.map(([t,l])=>`<div class="ph">${t}</div><ol>${l.map(([s,ok])=>`<li class="${ok?'done':''}">${esc(s)}</li>`).join('')}</ol>`).join('')+'<p class="ph">Simplified from the normal procedures for a sim. ADIRS align in 90 s here (about 7 minutes in the real aircraft).</p>';
 }
@@ -435,7 +435,7 @@ const LESSONS=[
   {t:'Press AUTOPILOT. It will fly you towards your destination.',why:'Pilots fly by hand for takeoff and landing, and let the autopilot fly most of the trip.',hl:'#fpAP',ok:()=>sim.apEngaged()},
   {t:'The yellow arrow and the map show where you are going.',why:'The arrow points at the next point on your route. The map in the corner shows your plane, the route and the airport.',hl:'#navGuide,#miniMap',btn:'Skip to landing ⏭',ok:()=>false},
   {t:'You are near the airport. Press GEAR to put the wheels down.',hl:'#fpGear',on:()=>{ if(S.ctl.gear===1){ S.ctl.gear=0; S.gearPos=0; } },ok:()=>S.ctl.gear===1},
-  {t:'Press FLAPS + until the gauge says FULL.',why:'Full flaps let the plane fly slowly and safely for landing.',hl:'#fpFlapDn,#flapGauge',ok:()=>S.ctl.flapLever===4},
+  {t:'Press FLAPS + until the gauge shows full landing flaps.',why:'Full flaps let the plane fly slowly and safely for landing.',hl:'#fpFlapDn,#flapGauge',ok:()=>S.ctl.flapLever===sim.flapMax()},
   {t:'The autopilot will land for you. Watch the runway!',why:'Big airports have radio beams (ILS) that guide planes right down to the runway, even in fog.',ok:()=>S.onGround&&S.airborneOnce},
   {t:'Touchdown! Hold BRAKES until the plane stops.',hl:'#fpBrk',ok:()=>S.d.gs<4},
  ]},
@@ -486,7 +486,7 @@ function flyPadBind(){ const tap=(id,code)=>{ const b=$(id); b.addEventListener(
   hold('fpBrk','Space'); hold('fpLeft','ArrowLeft'); hold('fpRight','ArrowRight'); hold('fpUp',realStick()?'ArrowDown':'ArrowUp'); hold('fpDown',realStick()?'ArrowUp':'ArrowDown');
   $('bSimple').onclick=()=>{ opt.fullCockpit=!opt.fullCockpit; cockpitSimplify(); try{localStorage.setItem('fd-opt',JSON.stringify(opt));}catch(e){} }; }
 let fpT=0; function flyPadUI(){ const show=state==='flight'&&opt.mode==='casual'; document.body.classList.toggle('flypad',show); if(!show||performance.now()-fpT<250)return; fpT=performance.now();
-  const fl=['UP','1','2','3','FULL'][S.ctl.flapLever|0]; $('flapGauge').textContent='Flaps '+fl; $('gearGauge').textContent='Wheels '+(S.gearPos>0.98?'down':S.gearPos<0.02?'up':'moving'); $('fpAP').classList.toggle('lit',sim.apEngaged()); const t=S.ctl.thr[0]; $('pwrGauge').textContent='Power '+(t>0.98?'TOGA':t>0.78?'TAKEOFF':t>0.55?'CLIMB':t<=0.01?'IDLE':Math.round(t*100)+'%'); }
+  const fl=sim.flapName(S.ctl.flapLever,1); $('flapGauge').textContent='Flaps '+fl; $('gearGauge').textContent='Wheels '+(S.gearPos>0.98?'down':S.gearPos<0.02?'up':'moving'); $('fpAP').classList.toggle('lit',sim.apEngaged()); const t=S.ctl.thr[0]; $('pwrGauge').textContent='Power '+(t>0.98?'TOGA':t>0.78?'TAKEOFF':t>0.55?'CLIMB':t<=0.01?'IDLE':Math.round(t*100)+'%'); }
 const ESSENTIAL=['AP 1','A/THR','APPR','Altitude knob','Heading knob','Speed knob','V/S knob','Autobrake','Flap lever','Landing gear lever','Parking brake','Speed brake lever','Thrust lever','Sidestick','MASTER'];
 function cockpitSimplify(){ const on=opt.mode==='casual'&&!opt.fullCockpit; const b=$('bSimple'); if(b){ b.style.display=opt.mode==='casual'?'':'none'; b.textContent=on?'Show all switches':'Simple cockpit'; }
   for(const m of (FS.cockpit&&FS.cockpit.clickables)||[]){ const def=m.userData.ctl||(m.userData.ctlParent&&m.userData.ctlParent.userData.ctl); if(!def||!m.material||Array.isArray(m.material))continue; const name=def.name||''; const ess=ESSENTIAL.some(k=>name.startsWith(k)); if(ess)continue;
@@ -637,12 +637,12 @@ function kidInit(explore){ LG.cells.clear(); LG.t=0; LG.req=-90; LG.hard=LG.unde
   if(explore){ S.kid.hello='You have control. Fly with the arrow keys. Follow the amber marker to the next sight.'; kidSay(S.kid.hello,true); $('kidSay').style.display='none'; $('kGo').style.display='none'; kidGlow([]); return; }
   $('kGo').style.display=S.onGround?'':'none';
   if(S.onGround){ kidSay('Lined up. TOGA [W] to take off.'); kidGlow(['kGo']); }
-  else { S.ctl.gear=0; S.gearPos=0; S.ctl.flapLever=1; S.kid.ph='approach'; kidSay('Airport in sight. Gear down [G].'); kidGlow(['kWheels']); } }
+  else { S.ctl.gear=0; S.gearPos=0; S.ctl.flapLever=sim.flapL(1); S.kid.ph='approach'; kidSay('Airport in sight. Gear down [G].'); kidGlow(['kWheels']); } }
 function kidSpeed(dir){ const k=S.kid; if(!k||k.ph!=='fly')return; k.spd=clamp((k.spd||100)+dir*10,80,250); FS.audio.click(); toast('Speed '+k.spd+' kt'); }
 function kidGo(){ const k=S.kid; if(!k||k.ph!=='ready')return; k.ph='roll'; S.ctl.thr=[1,1]; S.ctl.pbrk=false; FS.audio.click(); $('kGo').style.display='none'; kidSay('Here we go! Faster and faster...'); kidGlow([]); }
 function kidWheels(){ const k=S.kid; if(!k)return; if(S.onGround){ kidSay('The wheels stay down on the ground!'); return; } S.ctl.gear=S.ctl.gear?0:1; FS.audio.click(); k.did.wheels=1; kidShowGear();
   if(k.ph==='approach'){ if(S.ctl.gear){ kidSay('Three greens. Flaps [F] to FULL.'); kidGlow(['kFlaps']); } } else kidSay(S.ctl.gear?'Wheels down.':'Wheels up! They fold away into the plane.'); }
-function kidFlaps(){ const k=S.kid; if(!k)return; if(k.ph==='approach'){ S.ctl.flapLever=Math.min(4,S.ctl.flapLever+1); FS.audio.click(); if(S.ctl.flapLever>=4){ k.did.flaps=1; kidSay(S.ctl.gear?'Landing checklist complete. Autoland engaged.':'Flaps FULL. Gear down [G].'); kidGlow(S.ctl.gear?[]:['kWheels']); } else kidSay('Flaps '+['0','1','2','3','FULL'][S.ctl.flapLever]+'. Again [F] for next stage.'); }
+function kidFlaps(){ const k=S.kid; if(!k)return; if(k.ph==='approach'){ S.ctl.flapLever=Math.min(sim.flapMax(),S.ctl.flapLever+1); FS.audio.click(); if(S.ctl.flapLever>=sim.flapMax()){ k.did.flaps=1; kidSay(S.ctl.gear?'Landing checklist complete. Autoland engaged.':'Flaps '+sim.flapName(sim.flapMax())+'. Gear down [G].'); kidGlow(S.ctl.gear?[]:['kWheels']); } else kidSay('Flaps '+sim.flapName(S.ctl.flapLever)+'. Again [F] for next stage.'); }
   else { kidSay(S.onGround?'The flaps are already out for takeoff.':'We only need flaps to go slowly, for landing.'); } }
 function kidLand(){ const k=S.kid; if(!k||S.onGround)return; if(k.ph==='approach'){ kidSay('We are landing already! Watch the runway.'); return; } if(k.ph!=='fly'){ kidSay('Let\'s climb up high first!'); return; }
   let to=opt.to; if(opt.kidFree||opt.to===opt.from){ let best=null,bd=1e12; for(const a of KAPT()){ const d=Math.hypot((a.lat-S.lat)*111,(a.lon-S.lon)*111*Math.cos(S.lat*DEG)); if(d<bd){bd=d;best=a.icao;} } to=best; }
@@ -813,7 +813,7 @@ function exHud(g,W2,H2){ const d=S.d, a=d.att, k=S.kid||{}, cx=W2/2, cy=H2*.47, 
   const sp=S.mini&&k.ph==='fly'?'SPD SEL '+(k.spd||100):'';
   if(sp){ g.font=F(15); T(sp,ax,cy+H2*.1+26,'left'); }
   // aircraft state under the ladder ("GUN / HULL")
-  g.font=F(18); const fl=['0','1','2','3','FULL'][clamp(Math.round(S.ctl.flapLever||0),0,4)];
+  g.font=F(18); const fl=sim.flapName(S.ctl.flapLever);
   T('GEAR '+(S.ctl.gear?'DN':'UP')+'   FLAPS '+fl,cx-60,H2*.8,'left'); T('THR '+(S.ctl.thr&&S.ctl.thr[0]>0.9?'TOGA':S.ctl.thr&&S.ctl.thr[0]>0.05?'CL':'IDLE')+'   G '+(d.nz!=null?d.nz.toFixed(1):'1.0'),cx-60,H2*.8+24,'left');
   }
   // top left: objective (white header, amber task), like the references
@@ -880,7 +880,7 @@ function hudDraw(){ const c=$('hudc'), ex=opt.mode==='kids'; if((view!=='hud'&&!
   const lines=[(f.from?f.from.icao:'')+' → '+(f.to?f.to.icao:''),wp?'NEXT '+wp.id+'  '+Math.round(dist(S.lat,S.lon,wp.lat,wp.lon)/1852)+' NM':'',d.gs>40&&eta?'ETA '+eta+' · '+Math.round(togo)+' NM':Math.round(togo)+' NM TO GO'].filter(Boolean);
   lines.forEach((t,i)=>g.fillText(t,22,H2*.16+i*22)); const brk=(x,y,w,h)=>{ const k=10; g.globalAlpha=.6; g.beginPath(); g.moveTo(x,y+k); g.lineTo(x,y); g.lineTo(x+k,y); g.moveTo(x+w-k,y+h); g.lineTo(x+w,y+h); g.lineTo(x+w,y+h-k); g.stroke(); g.globalAlpha=1; };
   brk(12,H2*.16-16,250,lines.length*22+10); brk(12,H2-166,250,4*22+10);
-  const ml=[(S.ap.athr||'A/THR OFF'),(S.ap.vert||'–')+' · '+(S.ap.lat||'–'),'FLAPS '+(['0','1','2','3','FULL'][Math.round(S.ctl.flapLever)]||'')+' · GEAR '+(S.ctl.gear?'DOWN':'UP'),sim.apEngaged()?'AP1':'AP OFF'];
+  const ml=[(S.ap.athr||'A/THR OFF'),(S.ap.vert||'–')+' · '+(S.ap.lat||'–'),'FLAPS '+sim.flapName(S.ctl.flapLever)+' · GEAR '+(S.ctl.gear?'DOWN':'UP'),sim.apEngaged()?'AP1':'AP OFF'];
   ml.forEach((t,i)=>{ if(i===3&&!sim.apEngaged())g.fillStyle='#ffd166'; g.fillText(t,22,H2-150+i*22); g.fillStyle=GR; });
   const rr=Math.min(80,W2*.08), rx=rr+28, ry=cy+30, rng=20*1852; g.fillStyle='rgba(0,20,8,.4)'; g.beginPath(); g.arc(rx,ry,rr,0,Math.PI*2); g.fill(); g.fillStyle=GR; g.stroke(); g.globalAlpha=.4; g.beginPath(); g.arc(rx,ry,rr/2,0,Math.PI*2); g.stroke(); g.globalAlpha=1;
   { const sw=performance.now()/1000*1.4%(Math.PI*2); g.save(); g.shadowBlur=0; g.beginPath(); g.arc(rx,ry,rr,0,Math.PI*2); g.clip();
