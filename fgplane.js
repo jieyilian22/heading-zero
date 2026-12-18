@@ -40,8 +40,49 @@ async function loadGeo(T){ const b=T.base||BASE;
     const m=new THREE.Mesh(g,mat(e)); m.castShadow=e.tex!=='placards.png'&&e.kind!=='glass'; m.receiveShadow=e.kind==='liv'||e.tex==='Fuse-Main.png';
     m.userData.kind=e.kind; m.userData.tex=e.tex; parent.add(m);
   }
+  const LV=LIVERY[T.geo]; if(LV){ try{ await addLivery(root,j,bin,LV); }catch(e){ console.warn('livery',e); } }
   P.group=P.group||root; P.ready=true; return root;
 }
+// Heading Zero house livery: fuselage titles and a tail emblem as thin decal shells over the skin (geometry frame, metres)
+const LIVERY={
+  a320:{title:{z:[-13.6,-1.6],y:[1.04,1.92]},fin:{z:[11.3,19.6],y:[2.25,8.1],e:[16.6,5.5],r:0.95}},
+  a321:{title:{z:[-17.8,-5.8],y:[1.04,1.92]},fin:{z:[14.0,22.3],y:[2.25,8.1],e:[19.3,5.5],r:0.95}},
+  b77w:{title:{z:[-26.0,-7.6],y:[1.55,2.8]},fin:{z:[32.6,43.6],y:[3.4,12.6],e:[39.9,8.6],r:1.65},finAll:true},
+  b789:{title:{z:[-23.2,-6.6],y:[2.9,4.08]},fin:{z:[21.5,35.0],y:[4.3,13.5],e:[29.3,8.3],r:1.3}}};
+const NAVY='#13203c', ORANGE='#ff7a3d', PL=[[32,2],[37,22],[58,35],[58,41],[37,35],[35,52],[43,58],[43,62],[32,59],[21,62],[21,58],[29,52],[27,35],[6,41],[6,35],[27,22]];
+function glyph(g,cx,cy,s,rot){ g.save(); g.translate(cx,cy); g.rotate(rot); g.beginPath(); PL.forEach(([x,y],i)=>{ const X=(x-32)*s, Y=(y-32)*s; i?g.lineTo(X,Y):g.moveTo(X,Y); }); g.closePath(); g.fill(); g.restore(); }
+function titleArt(len,h){ const W=2048, H=Math.max(64,Math.round(W*h/len)), c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
+  const fs=Math.round(H*0.74); g.font=fs+'px Michroma'; g.textBaseline='middle'; const wl=g.measureText('HEADING').width, wr=g.measureText('ZERO').width, gap=H*0.95, tot=wl+wr+gap*1.25;
+  let x=(W-tot)/2; g.fillStyle=NAVY; g.fillText('HEADING',x,H*0.53); g.fillStyle=ORANGE; glyph(g,x+wl+gap*0.62,H*0.5,gap/64*0.9,Math.PI/2); g.fillStyle=NAVY; g.fillText('ZERO',x+wl+gap*1.25,H*0.53); return c; }
+function finArt(F){ const zl=F.z[1]-F.z[0], yl=F.y[1]-F.y[0], k=1024/Math.max(zl,yl), W=Math.round(zl*k), H=Math.round(yl*k), c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
+  const X=z=>(z-F.z[0])*k, Y=y=>(F.y[1]-y)*k, b=2; g.fillStyle=NAVY; g.fillRect(b,b,W-2*b,H-2*b);
+  const band=(a0,a1,b0,b1,col)=>{ g.fillStyle=col; g.beginPath(); g.moveTo(b,H-a0*H); g.lineTo(W-b,H-a1*H); g.lineTo(W-b,H-b1*H); g.lineTo(b,H-b0*H); g.closePath(); g.fill(); };
+  g.save(); g.beginPath(); g.rect(b,b,W-2*b,H-2*b); g.clip(); band(0.10,0.52,-0.02,0.40,ORANGE); band(0.165,0.585,0.135,0.555,'#ffc896'); g.restore();
+  const cx=X(F.e[0]), cy=Y(F.e[1]), r=F.r*k, w=r*0.16; g.strokeStyle='#fff'; g.lineWidth=w; g.beginPath(); g.arc(cx,cy,r,0,Math.PI*2); g.stroke();
+  g.fillStyle='#fff'; g.beginPath(); g.moveTo(cx-r*0.14,cy-r-w*0.45); g.lineTo(cx+r*0.14,cy-r-w*0.45); g.lineTo(cx,cy-r-w*2.0); g.closePath(); g.fill();
+  g.fillStyle=ORANGE; glyph(g,cx,cy,r*1.25/64,0); return c; }
+async function addLivery(root,j,bin,LV){
+  if(document.fonts&&document.fonts.load) await Promise.race([document.fonts.load('40px Michroma'),new Promise(r=>setTimeout(r,2500))]);
+  const shell=(R,all,nmin,xmax,art)=>{ const pos=[],nor=[],uv=[];
+    for(const e of j.parts){ if(e.anim||e.kind==='glass'||(!all&&e.kind!=='liv'))continue;
+      const Pp=new Float32Array(bin,e.p,e.nv*3), Nn=new Int8Array(bin,e.n,e.nv*3), I=e.i32?new Uint32Array(bin,e.i,e.ni):new Uint16Array(bin,e.i,e.ni);
+      for(let t=0;t<I.length;t+=3){ const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3;
+        const zmin=Math.min(Pp[a+2],Pp[b+2],Pp[c+2]), zmax=Math.max(Pp[a+2],Pp[b+2],Pp[c+2]), ymin=Math.min(Pp[a+1],Pp[b+1],Pp[c+1]), ymax=Math.max(Pp[a+1],Pp[b+1],Pp[c+1]);
+        if(zmax<R.z[0]||zmin>R.z[1]||ymax<R.y[0]||ymin>R.y[1])continue;
+        const cx=(Pp[a]+Pp[b]+Pp[c])/3; if(xmax&&Math.abs(cx)>xmax)continue;
+        const ux=Pp[b]-Pp[a],uy=Pp[b+1]-Pp[a+1],uz=Pp[b+2]-Pp[a+2],vx=Pp[c]-Pp[a],vy=Pp[c+1]-Pp[a+1],vz=Pp[c+2]-Pp[a+2];
+        const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx, nl=Math.hypot(nx,ny,nz)||1; if(Math.abs(nx)/nl<nmin)continue;
+        const vn=Nn[a]+Nn[b]+Nn[c]; const side=(Math.abs(vn)>20?vn:cx)<0?-1:1;
+        for(const q of [a,b,c]){ const n0=Nn[q]/127,n1=Nn[q+1]/127,n2=Nn[q+2]/127; pos.push(Pp[q]+n0*0.012,Pp[q+1]+n1*0.012,Pp[q+2]+n2*0.012); nor.push(n0,n1,n2);
+          let u=(Pp[q+2]-R.z[0])/(R.z[1]-R.z[0]); if(side>0)u=1-u; uv.push(u,(Pp[q+1]-R.y[0])/(R.y[1]-R.y[0])); } } }
+    if(!pos.length)return;
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    const t=new THREE.CanvasTexture(art); t.encoding=THREE.sRGBEncoding; t.anisotropy=8; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+    const m=new THREE.MeshPhysicalMaterial({map:t,transparent:true,depthWrite:false,roughness:0.34,metalness:0,clearcoat:0.8,clearcoatRoughness:0.18,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    P.mats.push(m); if(P._rt){ m.envMap=P._rt.texture; m.envMapIntensity=0.8; }
+    const mesh=new THREE.Mesh(g,m); mesh.receiveShadow=true; mesh.renderOrder=2; mesh.userData.kind='liv'; mesh.name='hzLivery'; root.add(mesh); };
+  const T=LV.title; shell(T,false,0.4,0,titleArt(T.z[1]-T.z[0],T.y[1]-T.y[0]));
+  const F=LV.fin; shell(F,!!LV.finAll,0.2,0.9,finArt(F)); }
 // cockpit view hides the fuselage skin and windscreen (wings and engines stay visible from the side windows)
 P.setExterior=function(g,ext){ g.traverse(o=>{ if(o.isMesh&&(o.userData.kind==='liv'||o.userData.kind==='glass'))o.visible=ext; }); };
 P.animate=function(g,gp,n1L,n1R,dt){ for(const c of g.children){ const a=c.userData.anim; if(!a)continue;
