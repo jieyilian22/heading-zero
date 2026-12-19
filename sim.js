@@ -37,6 +37,10 @@ const PROFILES={A320N:Object.assign({},AC),
   A333:Object.assign({},AC,{id:'A333',name:'A330-300',engine:'RR Trent 772B',S:361.6,span:60.3,len:63.69,oew:129400,mtow:242000,mlw:187000,mzfw:175000,fuelCap:109000,
     thrust:316000,vmo:330,mmo:0.86,ceiling:41450,cd0:0.0168,e:0.82,cla:5.5,cl0:0.22,clmax:1.36,gearH:5.4,eyeH:6.7,tailstrike:9.5,wheelbase:25.6,pax:300,deckZ:-6.613,deckY:0.808,
     confs:[['0',0,0,0,0,0,999],['1',20,0,0.12,0.35,0.006,240],['1+F',20,8,0.36,0.72,0.014,215],['2',23,14,0.56,0.92,0.024,196],['3',23,22,0.76,1.12,0.036,186],['FULL',23,32,1.0,1.40,0.058,180]]}),
+  // Airbus A350-900 (RR Trent XWB-84). FlightGear A350XWB exterior and flight deck
+  A359:Object.assign({},AC,{id:'A359',name:'A350-900',engine:'RR Trent XWB-84',S:442,span:64.75,len:66.8,oew:142400,mtow:283000,mlw:207000,mzfw:195700,fuelCap:130000,
+    thrust:374000,vmo:340,mmo:0.89,ceiling:43100,cd0:0.0158,e:0.84,cla:5.6,cl0:0.22,clmax:1.38,gearH:5.4,eyeH:6.6,tailstrike:11,wheelbase:28.67,pax:315,deckZ:0,
+    confs:[['0',0,0,0,0,0,999],['1',20,0,0.08,0.24,0.006,255],['1+F',20,8,0.24,0.50,0.014,220],['2',23,14,0.38,0.64,0.024,212],['3',23,22,0.52,0.78,0.036,195],['FULL',23,32,0.68,0.98,0.058,186]]}),
   // Boeing 777-300ER (GE90-115B). Seven flap detents UP, 1, 5, 15, 20, 25, 30
   B77W:Object.assign({},AC,{id:'B77W',name:'777-300ER',maker:'Boeing',engine:'GE90-115B',S:436.8,span:64.8,len:73.86,oew:167800,mtow:351500,mlw:251300,mzfw:237700,fuelCap:145500,
     thrust:513000,vmo:330,mmo:0.89,ceiling:43100,cd0:0.0165,e:0.82,cla:5.5,cl0:0.22,clmax:1.36,gearH:5.0,eyeH:8.2,tailstrike:8.5,wheelbase:31.22,pax:396,deckZ:0,

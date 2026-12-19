@@ -176,8 +176,8 @@ W.setAircraft=function(id){ W._acWant=id; if(!fg||!FS.fgPlane)return; FS.fgPlane
   mini=fg.clone(); mini.name='fgMini'; const k=0.307; mini.scale.setScalar(k); mini.position.copy(fg.position).multiplyScalar(k); mini.position.y-=3.5*(1-k); mini.visible=false; A.add(mini);
   if(DK&&DK.group)fg.add(DK.group); if(W.tod)fgEnv(W.tod);
   // landing light: below the nose on the long 777, so its beam can't light the flight deck from behind
-  const ll=A.userData.landSpot; if(ll){ const big=id==='B77W'||id==='B789'||id==='A333'||id==='B748'||id==='A388'; ll.position.set(0,big?-3.6:-1.4,big?-31:-4); ll.target.position.set(0,-12-(big?2:0),-300); }
-  const tl=A.userData.taxiLight; if(tl){ const big=id==='B77W'||id==='B789'||id==='A333'||id==='B748'||id==='A388'; tl.position.set(0,big?-2.4:-0.6,big?-19:-0.2); tl.target.position.set(0,big?-6:-3,big?-80:-60); } }).catch(e=>console.warn('type model failed',e)); };
+  const ll=A.userData.landSpot; if(ll){ const big=id==='B77W'||id==='B789'||id==='A333'||id==='B748'||id==='A388'||id==='A359'; ll.position.set(0,big?-3.6:-1.4,big?-31:-4); ll.target.position.set(0,-12-(big?2:0),-300); }
+  const tl=A.userData.taxiLight; if(tl){ const big=id==='B77W'||id==='B789'||id==='A333'||id==='B748'||id==='A388'||id==='A359'; tl.position.set(0,big?-2.4:-0.6,big?-19:-0.2); tl.target.position.set(0,big?-6:-3,big?-80:-60); } }).catch(e=>console.warn('type model failed',e)); };
 function fgEnv(t){ if(fg&&renderer)FS.fgPlane.envFor(renderer,t.top,t.night?0x0c1628:t.hor,t.night?0x05070a:0x4d5a44); }
 // Explore a city flies a small copy of the FlightGear A320neo. Until that model has loaded (or if it can't),
 // the simple built-in A320 model is shown at full size.

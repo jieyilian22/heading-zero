@@ -56,3 +56,7 @@ Heading Zero is open source under the GNU General Public License, version 2 or l
   Jonathan Redpath, D-ECHO, Pakistan-1, Wesley Ou and contributors (https://github.com/GodBoyBr/CSeries), GPL-2.0.
   Plain white livery (airline titles and colours removed), cockpit lining darkened.
   Licences: models/fg-a220/LICENSE-GPL2.txt, models/fg-a220deck/LICENSE-GPL2.txt
+- A350-900: exterior (Trent XWB) and flight deck from the FlightGear Airbus A350XWB by Sbyx, Jormapaappa (Juuso
+  Tapaninen), ACJZA, DARK-L, Joshua Davidson and contributors (https://github.com/Ger272/A350XWB, also FGMEMBERS),
+  released under GPL-2.0 or later. Airbus house livery removed, A350 windscreen mask painted, nose gear leg lengthened
+  so all wheels touch the ground. Licences: models/fg-a350/LICENSE-GPL2.txt, models/fg-a350deck/LICENSE-GPL2.txt
