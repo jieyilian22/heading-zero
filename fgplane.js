@@ -3,12 +3,12 @@
 (function(){
 const P=FS.fgPlane={ready:false,group:null,mats:[]};
 const BASE='models/fg-a320neo/';
-const TEX={'Fuse-Main.png':'fuse.jpg','LandingGears.png':'gear.jpg','engine-leap1a.png':'engine.jpg','placards.png':'placards.png','Static-Elements.png':'static.jpg'};
+const TEX={'Fuse-Main.png':'fuse.jpg','LandingGears.png':'gear.jpg','engine-leap1a.png':'engine.jpg','placards.png':'placards.webp','Static-Elements.png':'static.jpg'};
 function texLoad(f,base){ return new Promise(res=>{ new THREE.TextureLoader().load((base||BASE)+f,t=>{ t.encoding=THREE.sRGBEncoding; t.anisotropy=8; res(t); },undefined,()=>res(null)); }); }
 async function gunzip(r){ const b=await r.arrayBuffer(), u=new Uint8Array(b,0,2); if(u[0]!==0x1f||u[1]!==0x8b)return b; if(typeof DecompressionStream==='undefined')throw new Error('no DecompressionStream'); return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
 // one geometry file per type; OFF aligns it with the flight model: main wheels under the reference point, wheel bottoms at y = -gearH
 // (the A321neo is the A320 with its fuselage plugs added; the 777-300ER is the FlightGear 777 by Franck VMD, GPL-2.0, white livery)
-const TYPES={A320N:{geo:'a320',off:[0,0.89,2.48]},A220:{geo:'a220',base:'models/fg-a220/',gz:true,off:[0,2.84,0.55]},A21N:{geo:'a321',off:[0,0.89,2.48]},B77W:{geo:'b77w',base:'models/fg-b777/',gz:true,off:[0,0.74,-7.0]},B789:{geo:'b789',base:'models/fg-b787/',gz:true,off:[0,-0.04,-2.13]},A333:{geo:'a333',base:'models/fg-a330/',gz:true,off:[0,0.16,-5.83]},B738:{geo:'b738',base:'models/fg-b738/',gz:true,off:[0,0.07,-0.29]},B748:{geo:'b748',base:'models/fg-b748/',gz:true,off:[0,0.06,-3.8]},A359:{geo:'a350',base:'models/fg-a350/',gz:true,off:[0,-0.5,-33.46]},A388:{geo:'a380',base:'models/fg-a380/',gz:true,off:[0,-6.16,-42.0]}};
+const TYPES={A320N:{geo:'a320',gz:true,off:[0,0.89,2.48]},A220:{geo:'a220',base:'models/fg-a220/',gz:true,off:[0,2.84,0.55]},A21N:{geo:'a321',gz:true,off:[0,0.89,2.48]},B77W:{geo:'b77w',base:'models/fg-b777/',gz:true,off:[0,0.74,-7.0]},B789:{geo:'b789',base:'models/fg-b787/',gz:true,off:[0,-0.04,-2.13]},A333:{geo:'a333',base:'models/fg-a330/',gz:true,off:[0,0.16,-5.83]},B738:{geo:'b738',base:'models/fg-b738/',gz:true,off:[0,0.07,-0.29]},B748:{geo:'b748',base:'models/fg-b748/',gz:true,off:[0,0.06,-3.8]},A359:{geo:'a350',base:'models/fg-a350/',gz:true,off:[0,-0.5,-33.46]},A388:{geo:'a380',base:'models/fg-a380/',gz:true,off:[0,-6.16,-42.0]}};
 const loads={}; const texP={};
 P.load=function(id){ id=TYPES[id]?id:'A320N'; return loads[id]||(loads[id]=loadGeo(TYPES[id]).then(r=>{ r.userData.ac=id; return r; })); };
 function texsFor(T){ const b=T.base||BASE; if(!texP[b])texP[b]=(async()=>{ const map=T.base?await fetch(b+'tex.json').then(r=>r.json()):TEX; const t={}; await Promise.all(Object.entries(map).map(async([k,f])=>{ t[k]=await texLoad(f,b); })); return t; })(); return texP[b]; }
