@@ -140,7 +140,9 @@ D.load=function(){ if(D._p)return D._p; const my=st, C=CFG[D.kind], BASE=C.base;
 // hand the built-in cockpit's screens and controls over to the deck
 D.attach=function(fgRoot){ const C=FS.cockpit; if(!C||!D.group)return; fgRoot.add(D.group); const FP=FS.fgPlane; for(const m of D.mats){ FP.mats.push(m); if(FP._rt){ m.envMap=FP._rt.texture; m.needsUpdate=true; } }
   for(const sc of C.scr||[]){ const nm=sc.kind==='pfd'?(sc.side?'pfd2.screen':'pfd1.screen'):sc.kind==='nd'?(sc.side?'ND_R.screen':'ND.screen'):sc.kind==='ewd'?'uecam.screen':sc.kind==='sd'?'lecam.screen':sc.kind==='mcdu'?(C.mcdus.indexOf(sc.mcdu)===1?'mcdu2.screen':'mcdu1.screen'):null;
-    const m=nm&&D.screens[nm]; if(m){ const mm=new THREE.MeshStandardMaterial({color:0x000000,emissive:0xffffff,emissiveMap:sc.t,roughness:CFG[D.kind].scrRough||0.08,metalness:0,envMapIntensity:0.35}); if(FS.fgPlane._rt)mm.envMap=FS.fgPlane._rt.texture; FS.fgPlane.mats.push(mm); m.material=mm; } }
+    const m=nm&&D.screens[nm]; if(m){ const mm=new THREE.MeshStandardMaterial({color:0x000000,emissive:0xffffff,emissiveMap:sc.t,roughness:CFG[D.kind].scrRough||0.08,metalness:0,envMapIntensity:0.35,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8}); if(FS.fgPlane._rt)mm.envMap=FS.fgPlane._rt.texture; FS.fgPlane.mats.push(mm); m.material=mm;
+      // lift each screen 3 mm towards the pilot so bezels that sit flush with it can't cut through (777 CDU)
+      if(!m.userData.lifted){ m.userData.lifted=1; m.geometry.computeBoundingBox(); const c=m.geometry.boundingBox.getCenter(new THREE.Vector3()); m.position.addScaledVector(D.eye.clone().sub(c).normalize(),0.003); } } }
   const K=CFG[D.kind]; (D.kind==='A320'?fcuBuild:mcpBuild)();
   D.oldClick=C.clickables.slice(); D.newClick=[];
   for(const o of D.oldClick){ const def=o.userData.ctl; if(!def)continue; const fn=K.map[def.name]; const m=fn&&D.parts[fn]; if(!m||m.userData.ctl)continue; m.userData.ctl=def; D.newClick.push(m); }

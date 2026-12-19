@@ -374,10 +374,13 @@ function thsDeg(S){ const d=S.d; if(S.onGround&&S.fms.phase==='PREFLIGHT')return
 /* ================= MCDU ================= */
 function mcdu(ctx,W,H,S,M){
   blank(ctx,W,H); if(!S.elec.ac){return;}
+  // Boeing CDU screens sit deeper in their bezels: keep the text inside the visible window
+  const ins=FS.sim.AC.maker==='Boeing'?(FS.fgDeck&&FS.fgDeck.cduInset)||[0.09,0.07]:null; if(ins){ ctx.save(); ctx.translate(W*ins[0],H*ins[1]); W=W*(1-2*ins[0]); H=H*(1-2*ins[1]); }
   const lines=M.render(S); const lh=H/14.4, cw=W/24;
   for(let i=0;i<lines.length;i++){ const L=lines[i]; if(!L)continue; for(const seg of L){ const small=seg.s; font(ctx,small?lh*0.68:lh*0.92,false); ctx.fillStyle=seg.c||C.w; ctx.textBaseline='middle'; ctx.textAlign='left'; const x=seg.x*cw+cw*0.1; const text=seg.t; for(let k=0;k<text.length;k++)ctx.fillText(text[k],x+k*cw,(i+0.6)*lh); } }
   // scratchpad
   font(ctx,lh*0.92);ctx.fillStyle=M.msg?C.a:C.w; const sp=M.msg||M.sp; for(let k=0;k<sp.length;k++)ctx.fillText(sp[k],k*cw+cw*0.1,13.7*lh);
+  if(ins)ctx.restore();
 }
 /* ================= ISIS (standby) ================= */
 function isis(ctx,W,H,S){
