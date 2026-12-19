@@ -238,6 +238,9 @@ body.dep #dep{display:block}
 #setPanel .sgrid{flex:1;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(260px,1fr);gap:clamp(16px,3vw,40px);padding:8px 0 16px;min-height:0}
 #setBody{min-width:0}
 #todSet{padding:12px 16px 14px;margin-bottom:10px;display:none;background:rgba(8,18,34,.6);border:1px solid rgba(124,200,255,.14);border-radius:4px}#setPanel.anim #todSet{animation:sin .45s .1s both}#setPanel.tab0 #todSet{display:block}
+#wxSet{padding:12px 16px 14px;margin-bottom:10px;display:none;background:rgba(8,18,34,.6);border:1px solid rgba(124,200,255,.14);border-radius:4px}#setPanel.anim #wxSet{animation:sin .45s .15s both}#setPanel.tab0 #wxSet{display:block}
+#wxSet::before{content:"WEATHER";display:block;font:700 14px "Barlow Condensed","B612",sans-serif;letter-spacing:3px;color:#8aa0c0;margin-bottom:8px}
+.todp.wxp{grid-template-columns:repeat(6,1fr)}#todFly .tt.wxt{margin-top:12px}.wxp button[data-v=clear] i{color:#ffd54a}.wxp button[data-v=few] i{color:#ffe7a0}.wxp button[data-v=cloudy] i{color:#e8edf2}.wxp button[data-v=overcast] i{color:#b8c2cc}.wxp button[data-v=rain] i{color:#8fc8ff}.wxp button[data-v=storm] i{color:#c9b2ff}
 #todSet::before{content:"TIME OF DAY";display:block;font:700 14px "Barlow Condensed","B612",sans-serif;letter-spacing:3px;color:#8aa0c0;margin-bottom:8px}
 #setPanel .srow{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:0 18px 0 22px;margin-bottom:6px;cursor:pointer;background:linear-gradient(90deg,rgba(14,26,46,.75),rgba(14,26,46,.35));border:1px solid rgba(124,200,255,.08);clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);transition:background .2s}#setPanel.anim .srow{animation:sin .45s calc(.12s + var(--i,0)*.05s) both}
 #setPanel .srow:hover{background:linear-gradient(90deg,rgba(24,42,70,.85),rgba(14,26,46,.45))}
@@ -559,7 +562,7 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
   <section id="setPanel" aria-label="Settings">
     <div class="sh"><h2>SETTINGS<i>//</i></h2><span class="sub">HEADING ZERO &#183; OPTIONS</span><span class="hint">&#8593;&#8595; select &#160;&#183;&#160; &#8592; &#8594; change</span></div>
     <div class="tw"><span class="kc3" aria-hidden="true">Q</span><div class="stabs" role="tablist" id="setTabs"></div><span class="kc3" aria-hidden="true">E</span></div>
-    <div class="sgrid"><div id="setBody"><div class="todBox" id="todSet"></div><div id="setRows"></div></div>
+    <div class="sgrid"><div id="setBody"><div class="todBox" id="todSet"></div><div class="todBox" id="wxSet"></div><div id="setRows"></div></div>
       <aside class="sabout" aria-live="polite"><div class="at">ABOUT THIS SETTING</div><div class="ic" id="setIc" aria-hidden="true"></div><h3 id="setAboutT"></h3><div class="shelp" id="setHelp"></div><div class="scur" id="setCur"></div></aside></div>
     <div class="sfoot"><button id="setReset"><span class="kc3">R</span>RESET</button><span><button id="setBack"><span class="kc3">ESC</span>BACK</button><button id="setApply" class="pri"><span class="kc3">ENTER</span>APPLY</button></span></div>
     <div id="setHidden" hidden></div>
@@ -585,6 +588,8 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
       <button class="kbig" id="kidMapBtn">Choose on the map</button>
       <h2>When do you want to fly?</h2>
       <div class="todBox kid" id="todKid"></div>
+      <h2>What weather?</h2>
+      <div class="todBox kid" id="wxKid"></div>
       <button class="kbig kgo" id="kidFly">[TAKE_OFF]</button>
     </div>
     <div class="normalUI">
@@ -596,11 +601,13 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
     <div class="row"><div><label for="to">To</label><select id="to"></select></div><div class="adv"><label for="arrRwy">Runway</label><select id="arrRwy"></select></div></div>
     <h2>Time of day</h2>
     <div class="todBox" id="todMenu"></div>
+    <h2>Weather</h2>
+    <div class="todBox" id="wxMenu"></div>
     <h2>Start and conditions</h2>
     <p class="note" id="advNote">Runways are picked for you, facing into the wind. <a href="#" id="advToggle">Show advanced options</a></p>
     <div class="row2">
       <div class="adv"><label for="start">Start</label><select id="start"><option value="cold">Cold and dark</option><option value="runway" selected>Runway, ready</option><option value="tod">Top of descent</option><option value="final">12 nm final</option></select></div>
-      <div class="adv"><label for="wx">Weather</label><select id="wx"><option value="calm">Calm, few clouds</option><option value="light">Light wind</option><option value="moderate">15 kt crosswind</option><option value="strong">Gusty 25 kt</option></select></div>
+      <div class="adv"><label for="wx">Wind</label><select id="wx"><option value="calm">Calm</option><option value="light">Light wind</option><option value="moderate">15 kt crosswind</option><option value="strong">Gusty 25 kt</option></select></div>
     </div>
     <div class="flyDock"><div class="memo" id="summary" aria-live="polite"></div>
     <button id="fly">Fly</button></div>
@@ -618,7 +625,7 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
   <div id="kidPad"><div id="kidSay"></div><button id="kGo" class="hk">TOGA [W]</button><button class="karrow hk" id="kUp">▲</button><button class="karrow hk" id="kDown">▼</button><button class="karrow hk" id="kLeft">◀</button><button class="karrow hk" id="kRight">▶</button><button id="kLand" class="hk">LAND [L]</button><button id="kFast" class="hk">SPD+ [W]</button><button id="kSlow" class="hk">SPD− [S]</button><button id="kTime" class="hk">FFWD ×1</button><div id="kSpd"></div><button id="kWheels" class="hk">GEAR [G]</button><button id="kFlaps" class="hk">FLAPS [F]</button><button id="kCam" class="hk">VIEW [C]</button></div><div id="lmFact"></div>
   <div id="flyPad"><div class="fpg"><span id="pwrGauge">Power IDLE</span><button id="fpPwrUp"><kbd>W</kbd>PWR ▲</button><button id="fpPwrDn"><kbd>S</kbd>PWR ▼</button></div><div class="fpg"><span id="gearGauge">Wheels down</span><button id="fpGear"><kbd>G</kbd>GEAR</button></div><div class="fpg"><span id="flapGauge">Flaps 1</span><button id="fpFlapDn"><kbd>F</kbd>FLAPS +</button><button id="fpFlapUp"><kbd>V</kbd>FLAPS −</button></div><div class="fpg"><button id="fpAP"><kbd>A</kbd>AUTOPILOT</button><button id="fpBrk"><kbd>␣</kbd>BRAKES</button></div><div class="fpstick"><button id="fpUp" title="Nose up">▲</button><button id="fpLeft" title="Bank left">◀</button><button id="fpRight" title="Bank right">▶</button><button id="fpDown" title="Nose down">▼</button></div></div><div id="spotRing"></div>
   <div id="status"></div><div id="navGuide"><div id="navArr">➤</div><div id="navTxt"></div></div><canvas id="miniMap" width="240" height="240"></canvas>
-  <div id="todFly"><div class="tt">Time of day here</div><div class="todBox" id="todFlyBox"></div></div><div id="topbar"><span id="rateBox" title="Drag or scroll to change sim speed"><span class="rl">Speed</span><input id="rateSl" type="range" min="0" max="6" step="0.05" value="0" aria-label="Sim speed"><span id="rateVal">×1</span></span><button id="bSkip" style="display:none">Skip to descent ⏭</button><button id="bSimple" style="display:none">Show all switches</button><button id="bFF" style="display:none">⏩ Skip</button><button id="bTime" title="Change the time of day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Time</span></button><button id="bReset" title="Start this flight again">↺ Reset</button><button id="bView">View: Cockpit</button><button id="bFlow">Checklist</button><button id="bHelp">Controls</button><button id="bPause">Pause</button><button id="bMenu">Menu</button></div>
+  <div id="todFly"><div class="tt">Time of day here</div><div class="todBox" id="todFlyBox"></div><div class="tt wxt">Weather</div><div class="todBox" id="wxFlyBox"></div></div><div id="topbar"><span id="rateBox" title="Drag or scroll to change sim speed"><span class="rl">Speed</span><input id="rateSl" type="range" min="0" max="6" step="0.05" value="0" aria-label="Sim speed"><span id="rateVal">×1</span></span><button id="bSkip" style="display:none">Skip to descent ⏭</button><button id="bSimple" style="display:none">Show all switches</button><button id="bFF" style="display:none">⏩ Skip</button><button id="bTime" title="Change the time of day and the weather"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Time</span></button><button id="bReset" title="Start this flight again">↺ Reset</button><button id="bView">View: Cockpit</button><button id="bFlow">Checklist</button><button id="bHelp">Controls</button><button id="bPause">Pause</button><button id="bMenu">Menu</button></div>
   <div id="toast"></div>
   <div id="radio" aria-live="polite"></div>
   <div id="warnbar"></div>
@@ -675,8 +682,8 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
 <script src="cockpit.js?v=20261219b"></script>
 <script src="landmarks.js?v=20261219b"></script><script src="suburb.js?v=20261219b"></script>
 <script src="fgplane.js?v=20261219c"></script><script src="fgdeck.js?v=20261219b"></script>
-<script src="cesiumworld.js?v=20261219b"></script><script src="world.js?v=20261219b"></script><script src="gauges.js?v=20261219b"></script>
+<script src="weather.js?v=20261221wx"></script><script src="cesiumworld.js?v=20261221wx"></script><script src="world.js?v=20261221wx"></script><script src="gauges.js?v=20261219b"></script>
 <script src="learn.js?v=20261219b"></script>
-<script src="atc.js?v=20261219atc"></script><script src="nav.js?v=20261219b"></script><script src="main.js?v=20261219atc"></script>
+<script src="atc.js?v=20261219atc"></script><script src="nav.js?v=20261219b"></script><script src="main.js?v=20261221wx"></script>
 </body>
 </html>
