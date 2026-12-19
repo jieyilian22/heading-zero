@@ -60,3 +60,5 @@ Heading Zero is open source under the GNU General Public License, version 2 or l
   Tapaninen), ACJZA, DARK-L, Joshua Davidson and contributors (https://github.com/Ger272/A350XWB, also FGMEMBERS),
   released under GPL-2.0 or later. Airbus house livery removed, A350 windscreen mask painted, nose gear leg lengthened
   so all wheels touch the ground. Licences: models/fg-a350/LICENSE-GPL2.txt, models/fg-a350deck/LICENSE-GPL2.txt
+- Air traffic control: station frequencies from OurAirports airport-frequencies data (public domain,
+  https://github.com/davidmegginson/ourairports-data). Voices are your browser's built-in speech voices.

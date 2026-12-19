@@ -14,7 +14,7 @@ FS.audio={
   init(){ if(AU.ctx)return; try{ const C=new (window.AudioContext||window.webkitAudioContext)(); AU.ctx=C; const master=C.createGain(); master.gain.value=0.6*(opt.vol==null?100:opt.vol)/100; master.connect(C.destination); AU.master=master;
     const nb=C.createBuffer(1,C.sampleRate*2,C.sampleRate); const dd=nb.getChannelData(0); let b=0; for(let i=0;i<dd.length;i++){b=0.97*b+0.03*(Math.random()*2-1);dd[i]=b*3;}
     const mk=(type,f)=>{const s=C.createBufferSource();s.buffer=nb;s.loop=true;const fl=C.createBiquadFilter();fl.type=type;fl.frequency.value=f;const g=C.createGain();g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(master);s.start();return {fl,g};};
-    AU.rumble=mk('lowpass',180); AU.roar=mk('bandpass',900); AU.wind=mk('bandpass',500);
+    AU.rumble=mk('lowpass',180); AU.hiss=mk('bandpass',2400); AU.roar=mk('bandpass',900); AU.wind=mk('bandpass',500);
     const o=C.createOscillator(); o.type='sawtooth'; const og=C.createGain(); og.gain.value=0; const of=C.createBiquadFilter(); of.type='bandpass'; of.Q.value=8; o.connect(of); of.connect(og); og.connect(master); o.start(); AU.whine={o,g:og,f:of};
     AU.on=true; }catch(e){ AU.on=false; } },
   tone(freqs,dur,vol,type){ if(!AU.on)return; const C=AU.ctx; let t=C.currentTime; for(const f of freqs){ const o=C.createOscillator(); o.type=type||'sine'; o.frequency.value=f; const g=C.createGain(); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol||0.15,t+0.01); g.gain.exponentialRampToValueAtTime(0.0008,t+dur); o.connect(g); g.connect(AU.master); o.start(t); o.stop(t+dur+0.05); t+=dur*0.55; } },
@@ -24,7 +24,8 @@ FS.audio={
   crc(){ this.tone([1100,900],0.22,0.12,'triangle'); },
   cavalry(){ this.tone([523,659,784,1046,784,1046],0.18,0.12,'square'); },
   silence(){ AU.silencedAt=performance.now(); },
-  say(t){ try{ if(!window.speechSynthesis)return; const u=new SpeechSynthesisUtterance(t); u.rate=1.15; u.pitch=0.85; u.volume=0.9; speechSynthesis.speak(u); }catch(e){} },
+  radio(on,quiet){ if(!AU.on)return; if(!quiet)this.tone([on?1900:1500],0.035,0.035,'square'); AU.hiss.g.gain.setTargetAtTime(on?0.012:0,AU.ctx.currentTime,0.04); },
+  say(t){ try{ if(!window.speechSynthesis)return; FS.atc&&FS.atc.duck(); const u=new SpeechSynthesisUtterance(t); u.rate=1.15; u.pitch=0.85; u.volume=0.9; speechSynthesis.speak(u); }catch(e){} },
   update(dt){ if(!AU.on||!S.d)return; const n1=(S.eng[0].n1+S.eng[1].n1)/2/100; const inside=view==='cockpit'||view==='hud'?0.45:1; const C=AU.ctx;
     const run=S.eng.some(g=>g.n2>5)?1:0; const sp=state==='flight'?1:0.25;
     AU.rumble.g.gain.setTargetAtTime(run*(0.05+n1*0.35)*inside*sp,C.currentTime,0.3); AU.roar.fl.frequency.setTargetAtTime(500+n1*1800,C.currentTime,0.3); AU.roar.g.gain.setTargetAtTime(run*(0.02+n1*n1*0.25)*inside*sp,C.currentTime,0.3);
@@ -115,6 +116,7 @@ function startFlightNow(ov){ if(typeof ov==='string'){ const keep=opt.start; opt
   if((opt.start==='runway'||opt.start==='cold')&&!TUT.on&&opt.mode==='study')takeoffCard();
   else if(!TUT.on&&(opt.mode==='kids'?opt.start==='explore':opt.start==='runway'))briefCard();
   if(TUT.on)TUT.begin();
+  FS.atc&&FS.atc.start({mode:opt.mode,start:opt.start,atc:opt.atc||'voice'});
   document.body.classList.remove('kidsfly','kidfly2','kidland'); W.setKids&&W.setKids(opt.mode==='kids'); if(opt.mode==='kids')kidInit(opt.start==='explore');
 }
 function briefCard(){ const ex=opt.mode==='kids'; qrcShow(ex?'explore':'takeoff',{brief:true,pause:true,after:()=>{ if(ex&&S.kid)kidSay(S.kid.hello||''); }}); }
@@ -318,7 +320,7 @@ $('bPause').onclick=togglePause;
 setInterval(()=>{if(state==='flight')rateUI();},500);
 $('bSkip').onclick=()=>{$('bSkip').blur();skipToDescent();};
 $('bMenu').onclick=toMenu;
-function toMenu(){ state='menu'; document.body.classList.remove('kidsfly','kidfly2','kidland','inflight'); kidSay&&$('kidSay')&&($('kidSay').style.display='none'); TUT.on=false; TUT.render(); $('menu').style.display='grid'; $('hud').style.display='none'; $('report').style.display='none'; hideTip(); preview(); depShow(); }
+function toMenu(){ state='menu'; FS.atc&&FS.atc.stop(); document.body.classList.remove('kidsfly','kidfly2','kidland','inflight'); kidSay&&$('kidSay')&&($('kidSay').style.display='none'); TUT.on=false; TUT.render(); $('menu').style.display='grid'; $('hud').style.display='none'; $('report').style.display='none'; hideTip(); preview(); depShow(); }
 
 function statusLine(){
   const d=S.d; if(!d)return; const a=d.att;
@@ -409,7 +411,8 @@ function events(){
     else if(e==='retard')FS.audio.say('retard'); else if(e==='apdisc')FS.audio.cavalry(); else if(e==='athrdisc')FS.audio.tone([1500],0.3,0.1);
     else if(e==='touchdown'){ setTimeout(()=>{},0); } else if(e==='stopped'){ setTimeout(landingReport,1200); } else if(e==='crash'){ FS.audio.tone([90,70,50],0.8,0.4,'sawtooth'); setTimeout(crashReport,700); }
     else if(e==='tailstrike')toast('Tail strike!'); else if(e==='loccap')toast('LOC captured'); else if(e==='gscap')toast('Glideslope captured'); else if(e==='afloor')toast('ALPHA FLOOR: TOGA thrust');
-    else if(e.startsWith('engstart'))toast('Engine '+(+e.slice(-1)+1)+' AVAIL'); else if(e==='goaround')toast('Go-around');
+    FS.atc&&FS.atc.event(e);
+    if(e.startsWith('engstart'))toast('Engine '+(+e.slice(-1)+1)+' AVAIL'); else if(e==='goaround')toast('Go-around');
   }
   const now=performance.now(); const silenced=AU.silencedAt&&now-AU.silencedAt<6000;
   const crcNeeded=S.warn.list.some(w=>w.aural==='crc')&&!S.warn.silenced; if(crcNeeded&&now-lastCrc>700&&!silenced){FS.audio.crc();lastCrc=now;}
@@ -433,6 +436,7 @@ function frame(now){
     if(opt.mode==='kids')exploreGuard(dtR);
     events();
   }
+  if(FS.atc&&(state==='flight'||state==='paused'))FS.atc.tick(now,state);
   if(state==='flight')W.timeTick(dtR*(S.timeAccel||1)); todClock(now);
   if(state!=='menu'||true){ W.update(camera,dtR,state==='menu'?'chase':view); if(state!=='menu')landmarkLabels(); }
   updateCamera(dtR);
@@ -1016,9 +1020,10 @@ const SET=[
   {t:1,k:'keys',n:'All keyboard controls',o:[[0,'Press H in flight']],h:'W / S thrust, arrows to fly, F / V flaps, G gear, Space brakes, C camera, Esc pause.'},
   {t:2,k:'scenery',n:'Scenery',o:[['real','Photoreal 3D cities'],['osm','Satellite + simple 3D'],['classic','Classic, lighter']],h:'<b>Photoreal</b> shows real 3D cities from Google. Classic is lighter, for older computers.'},
   {t:2,k:'lmLabels',n:'Landmark labels',o:[[true,'On'],[false,'Off']],h:'Names floating over famous landmarks. L switches them in flight.'},
-  {t:3,k:'vol',n:'Volume',bar:true,h:'Engine, wind and cockpit sounds.'}];
+  {t:3,k:'vol',n:'Volume',bar:true,h:'Engine, wind and cockpit sounds.'},
+  {t:3,k:'atc',n:'Air traffic control',o:[['voice','Voices and text'],['text','Text only'],['off','Off']],h:'Controllers and your first officer talk you through the flight on the radio: clearance, takeoff, handoffs, descent, approach and landing, with the real station names, frequencies and runway. <b>Text only</b> shows the calls without speaking them.'}];
 const SD={tab:0,row:0,d:{}};
-function setVals(){ const sc=$('scenery'); return {wx:opt.wx,start:opt.start,fullCockpit:!!opt.fullCockpit,realStick:!!opt.realStick,keys:0,scenery:sc?sc.value:'real',lmLabels:opt.lmLabels!==false,vol:opt.vol==null?100:opt.vol}; }
+function setVals(){ const sc=$('scenery'); return {wx:opt.wx,start:opt.start,fullCockpit:!!opt.fullCockpit,realStick:!!opt.realStick,keys:0,scenery:sc?sc.value:'real',lmLabels:opt.lmLabels!==false,vol:opt.vol==null?100:opt.vol,atc:opt.atc||'voice'}; }
 function setRowsOf(t){ return SET.filter(r=>r.t===t); }
 const SET_IC={wx:'<path d="M18 46h30a10 10 0 0 0 0-20 14 14 0 0 0-27-3A11 11 0 0 0 18 46z"/><path d="M22 54l-3 5M32 54l-3 5M42 54l-3 5"/>',
   start:'<path d="M26 60l6-56M38 60l-6-56"/><path d="M32 52v-6M32 38v-6M32 24v-6M32 12v-4"/>',
@@ -1027,6 +1032,7 @@ const SET_IC={wx:'<path d="M18 46h30a10 10 0 0 0 0-20 14 14 0 0 0-27-3A11 11 0 0
   keys:'<rect x="6" y="18" width="52" height="30" rx="3"/><path d="M14 27h4M24 27h4M34 27h4M44 27h6M14 36h4M24 36h16M46 36h4"/>',
   scenery:'<path d="M6 56h52"/><path d="M12 56V30h10v26M26 56V16h12v40M42 56V26h10v30"/><path d="M30 22h4M30 30h4M30 38h4"/>',
   lmLabels:'<path d="M32 58s16-16 16-30a16 16 0 0 0-32 0c0 14 16 30 16 30z"/><circle cx="32" cy="28" r="6"/>',
+  atc:'<path d="M14 34a18 18 0 0 1 36 0"/><rect x="8" y="32" width="10" height="16" rx="3"/><rect x="46" y="32" width="10" height="16" rx="3"/><path d="M50 48c0 8-8 10-16 10"/>',
   vol:'<path d="M10 26h10l14-12v36L20 38H10z"/><path d="M42 24a12 12 0 0 1 0 16M48 18a20 20 0 0 1 0 28"/>'};
 function setRender(){ const P=$('setPanel'); P.className='open tab'+SD.tab+(SD.anim?' anim':'');
   $('setTabs').innerHTML=SET_TABS.map((n,i)=>`<button role="tab" aria-selected="${i===SD.tab}" data-t="${i}">${n}</button>`).join('');
@@ -1040,7 +1046,7 @@ function setRender(){ const P=$('setPanel'); P.className='open tab'+SD.tab+(SD.a
   $('setCur').innerHTML=r&&r.o&&r.o.length>1?r.o.map(o=>`<div class="${o[0]===SD.d[r.k]?'on':''}">${esc(o[1])}</div>`).join(''):r&&r.bar?`<div class="on">${SD.d[r.k]}%</div>`:''; }
 function setStep(k,d){ const r=SET.find(x=>x.k===k); if(!r||(r.o&&r.o.length<2))return; if(r.bar){ SD.d[k]=clamp(SD.d[k]+d*10,0,100); } else { const i=r.o.findIndex(o=>o[0]===SD.d[k]); SD.d[k]=r.o[(i+d+r.o.length)%r.o.length][0]; } setRender(); }
 function setOpen(){ SD.anim=true; clearTimeout(SD.at); SD.at=setTimeout(()=>{ SD.anim=false; $('setPanel').classList.remove('anim'); },900); SD.d=setVals(); SD.tab=0; SD.row=0; $('dep').classList.add('set'); $('board').style.display='none'; todRender($('todSet'),false); setRender(); const b=$('setTabs').children[0]; b&&b.focus(); }
-function setApply(){ const d=SD.d; let wx=opt.wx!==d.wx; opt.wx=d.wx; opt.start=d.start; opt.realStick=d.realStick; opt.lmLabels=d.lmLabels; lmLabelsOn=d.lmLabels; opt.vol=d.vol; if(AU.master)AU.master.gain.value=0.6*d.vol/100;
+function setApply(){ const d=SD.d; let wx=opt.wx!==d.wx; opt.wx=d.wx; opt.start=d.start; opt.realStick=d.realStick; opt.lmLabels=d.lmLabels; lmLabelsOn=d.lmLabels; opt.vol=d.vol; opt.atc=d.atc; if(FS.atc&&d.atc==='off')FS.atc.stop(); if(AU.master)AU.master.gain.value=0.6*d.vol/100;
   if(!!opt.fullCockpit!==d.fullCockpit){ opt.fullCockpit=d.fullCockpit; try{cockpitSimplify();}catch(e){} }
   $('start').value=opt.start; $('wx').value=opt.wx; if(wx)fillRwys(true);
   const sc=$('scenery'); if(sc&&sc.value!==d.scenery&&!sc.querySelector(`option[value=${d.scenery}]`).disabled){ sc.value=d.scenery; sc.onchange&&sc.onchange(); }
@@ -1056,7 +1062,7 @@ function setBind(){ const P=$('setPanel');
   $('setTabs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b)return; SD.tab=+b.dataset.t; SD.row=0; setRender(); });
   $('setRows').addEventListener('click',e=>{ const row=e.target.closest('.srow'); if(row){ SD.row=+row.dataset.i; } const b=e.target.closest('button[data-k]'); if(b)setStep(b.dataset.k,+b.dataset.d); else if(row&&!e.target.closest('input'))setRender(); });
   $('setRows').addEventListener('input',e=>{ if(e.target.dataset.k){ SD.d[e.target.dataset.k]=+e.target.value; const sp=e.target.nextElementSibling; if(sp)sp.textContent=e.target.value; e.target.style.setProperty('--v',e.target.value); const c=$('setCur'); if(c)c.innerHTML=`<div class="on">${e.target.value}%</div>`; } });
-  $('setReset').onclick=()=>{ SD.d={wx:'calm',start:'runway',fullCockpit:false,realStick:false,keys:0,scenery:'real',lmLabels:true,vol:100}; opt.tod='day'; todApply(false); setRender(); };
+  $('setReset').onclick=()=>{ SD.d={wx:'calm',start:'runway',fullCockpit:false,realStick:false,keys:0,scenery:'real',lmLabels:true,vol:100,atc:'voice'}; opt.tod='day'; todApply(false); setRender(); };
   $('setBack').onclick=depShow; $('setApply').onclick=setApply; }
 
 /* ---------------- route map (Explore city pick and Free Flight From/To) ---------------- */
