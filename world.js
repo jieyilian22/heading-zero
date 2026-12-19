@@ -42,7 +42,7 @@ W.init=function(canvasEl){
   // ground
   groundTex=groundTexture();
   ground=buildTerrainMesh(); scene.add(ground);
-  buildClouds();
+  buildClouds(); if(FS.wx)FS.wx.init(scene);
   W.aircraft=makeA320(); scene.add(W.aircraft);
   if(FS.fgPlane)FS.fgPlane.load().then(attachFG).catch(e=>console.warn('FG model failed, keeping simple model',e));
   window.addEventListener('resize',W.resize); W.resize();
@@ -65,8 +65,9 @@ W.setTime=function(spec,ic){ const T=FS.tod, tm=W.time; if(spec!==undefined&&spe
 W.timeTick=function(dt){ const tm=W.time; if(tm.spec==='now')tm.ms=Date.now(); else tm.ms+=dt*1000; const now=performance.now(); if(now-tm.last>1000)applySky(false); };
 W.clock=function(){ const tm=W.time, T=FS.tod, p=T.place(T.nearest(S.lat||origin.lat,S.lon||origin.lon))||tm.place; return {ms:tm.ms,place:p,label:T.fmt(tm.ms,p),spec:tm.spec}; };
 let skyKey='', envT=0, envHor=-1;
+W.applySky=()=>applySky(false);
 function applySky(force){ if(!sky)return; const T=FS.tod, tm=W.time; tm.last=performance.now();
-  const lat=S.d?S.lat:origin.lat, lon=S.d?S.lon:origin.lon, st=T.state(tm.ms,lat,lon), lk=T.look(st); W.sky=st; W.look=lk;
+  const lat=S.d?S.lat:origin.lat, lon=S.d?S.lon:origin.lon, st=T.state(tm.ms,lat,lon), raw=T.look(st), lk=FS.wx?FS.wx.grade(raw):raw; W.sky=st; W.look=lk; W.lookRaw=raw;
   const night=st.el<-5, key=T.bucket(st.el); W.todKey=key; FS.night=night; W.tod={vis:lk.vis,night,top:new THREE.Color().setRGB(...lk.top).getHex(),hor:new THREE.Color().setRGB(...lk.hor).getHex()};
   const U=sky.material.uniforms; U.top.value.setRGB(...lk.top); U.hor.value.setRGB(...lk.hor); U.sunC.value.setRGB(...(night?[0.13,0.2,0.33]:lk.sunC));
   scene.fog.color.setRGB(...lk.fog);
@@ -88,7 +89,9 @@ function applySky(force){ if(!sky)return; const T=FS.tod, tm=W.time; tm.last=per
 let clouds=[]; let cloudGroup;
 function buildClouds(){ cloudGroup=new THREE.Group(); scene.add(cloudGroup); const tex=cloudTex(); const r=rng('cl');
   for(let i=0;i<140;i++){ const m=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:0.85,fog:true}); const s=new THREE.Sprite(m); const sz=600+r()*1500; s.scale.set(sz*1.6,sz*0.6,1); s.userData={x:(r()-0.5)*40000,z:(r()-0.5)*40000,y:0,j:r()}; cloudGroup.add(s); clouds.push(s);} }
-W.setClouds=function(k){ if(FS.cz&&FS.cz.setClouds)FS.cz.setClouds(k); const n={clear:0,few:35,scattered:80,broken:140}[k]||0; clouds.forEach((c,i)=>{c.visible=i<n;}); W.cloudBase=(k==='broken'?900:1500); };
+// weather.js sets how many cumulus (classic scenery sprites) and their base above the ground
+W.setCloudCount=function(n,base){ clouds.forEach((c,i)=>{c.visible=i<n;}); W.cloudBase=(base||1200)+300; };
+W.setWeather=function(k){ if(FS.wx)FS.wx.set(k); };
 
 
 /* ---------- terrain mesh (non-uniform grid around the aircraft) ---------- */
@@ -405,6 +408,7 @@ W.update=function(camera,dt,view){ W._dt=dt;
     if(!W._tightSh){ W._tightSh=true; sc.left=-2.6;sc.right=2.6;sc.top=2.6;sc.bottom=-2.6;sc.near=15;sc.far=25; sun.shadow.bias=-0.00005; sun.shadow.normalBias=0.004; sun.shadow.radius=3; sc.updateProjectionMatrix(); } }
   else { sun.position.copy(ap).addScaledVector(sd,200); sun.target.position.copy(ap);
     if(W._tightSh){ W._tightSh=false; sc.left=-45;sc.right=45;sc.top=45;sc.bottom=-45;sc.near=1;sc.far=400; sun.shadow.bias=-0.0004; sun.shadow.normalBias=0; sun.shadow.radius=1; sc.updateProjectionMatrix(); } }
+  if(FS.wx)FS.wx.tick(camera,dt,view,ap);
   // clouds wrap around aircraft
   const ge=S.d?S.d.gElev:0; const base=(W.cloudBase||1500)+ge; for(const c of clouds){ if(!c.visible)continue; const u=c.userData; let x=u.x-((ap.x%40000)+40000)%40000, z=u.z-((ap.z%40000)+40000)%40000; x=((x+20000)%40000+40000)%40000-20000; z=((z+20000)%40000+40000)%40000-20000; c.position.set(ap.x+x,base+u.j*500,ap.z+z); }
   // control surfaces
@@ -450,7 +454,7 @@ W.render=function(camera){
   if(W.cz&&FS.cz.on){ FS.cz.render(camera,W.aircraft,S); if(!W.cz){ renderer.render(scene,camera); return; }
     const lowLight=!!(FS.night||W.todKey==='dusk'), g3d=FS.cz.g3d; czHid.length=0;
     for(const c of scene.children){ if(c===W.aircraft||c.isLight||!c.visible)continue;
-      const lm=c.userData&&c.userData.l; if(lm&&CZ_KEEP[lm.t]&&!g3d)continue;
+      if(c.userData&&c.userData.wx)continue; const lm=c.userData&&c.userData.l; if(lm&&CZ_KEEP[lm.t]&&!g3d)continue;
       if(c.userData&&c.userData.ap&&airportGroups[c.userData.ap.icao]===c){ for(const k of c.children){ const z=k.userData.cz; if(k.visible&&!k.userData.hoop&&z!=='keep'&&!(z==='lowlight'&&lowLight)){k.visible=false;czHid.push(k);} } continue; }
       if(c.type==='Object3D'&&!c.children.length)continue; c.visible=false; czHid.push(c); }
     const f=scene.fog, fn=f.near, ff=f.far; f.near=1e9; f.far=2e9; renderer.render(scene,camera); f.near=fn; f.far=ff; for(const o of czHid)o.visible=true; return; }

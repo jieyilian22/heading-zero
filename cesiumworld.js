@@ -259,8 +259,11 @@ function mood(){ if(!w||!look)return; const sc=w.scene, lk=look, key=FS.tod.buck
   if(bing){ bing.brightness=lk.bing[0]; bing.saturation=lk.bing[1]; bing.gamma=lk.bing[2]; }
   // Cesium's atmosphere is nearly opaque once it is dark and lets stars through in daylight, so the stars come out
   // as the sun sinks past 6 degrees below the horizon and the atmosphere steps aside once it is black anyway.
-  const el=sky.el; sc.skyBox.show=el<-6; sc.skyAtmosphere.show=el>-10;
-  sc.backgroundColor=C.Color.fromCssColorString(el<-10?'#04070f':'#000000'); if(sc.sun)sc.sun.show=true; if(sc.moon)sc.moon.show=true; sc.sunBloom=false;
+  const el=sky.el, under=lk.wxUnder||0; sc.skyBox.show=el<-6&&under<0.35; sc.skyAtmosphere.show=el>-10;
+  // under a cloud deck: a flat grey sky, no sun or moon disc, thicker fog on the distant ground
+  const A=sc.skyAtmosphere; A.saturationShift=lk.skyS||0; A.brightnessShift=lk.skyB||0;
+  if(CZ.fog0===undefined)CZ.fog0=sc.fog.density; sc.fog.density=CZ.fog0*(lk.hazeK0?Math.min(6,lk.hazeK/lk.hazeK0):1);
+  sc.backgroundColor=C.Color.fromCssColorString(el<-10?'#04070f':'#000000'); if(sc.sun)sc.sun.show=!lk.sunHide; if(sc.moon)sc.moon.show=!lk.sunHide; sc.sunBloom=false;
   if(osm&&!shaderOff){ if(styleKey!==key||!osm.style){ styleKey=key; osm.style=buildingStyle(key==='dusk'?'dusk':key); } if(osm.customShader)osm.customShader.setUniform('u_night',lk.lights); }
   if(g&&gLevel>0){ try{ if(!gShader||gShader._lvl!==gLevel){ gShader=gLevel===2?googleShader():googleTint(); gShader._lvl=gLevel; }
       const s=gShader, t=lk.tint; s.setUniform('u_tint',new C.Cartesian3(t[0],t[1],t[2]));
@@ -309,7 +312,7 @@ void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material){
 /* ---------- clouds: a few fair-weather cumulus around the plane, lit for the time of day ---------- */
 let cloudCol=null, cloudN=0, cloudWant=18, cloudAt=null;
 const CLR=22000;
-CZ.setClouds=function(k){ cloudWant={clear:0,few:18,scattered:34,broken:50}[k]; if(cloudWant===undefined)cloudWant=18; if(cloudCol)cloudN=-1; };
+CZ.setCumulus=function(n){ cloudWant=n|0; if(cloudCol)cloudN=-1; };
 function cloudSeed(i){ const r=n=>{ const x=Math.sin((i+1)*12.9898+n*78.233)*43758.5453; return x-Math.floor(x); }; return r; }
 function cloudsTick(S){ if(!w||!C.CloudCollection)return; const sc=w.scene;
   if(!cloudCol){ try{ cloudCol=sc.primitives.add(new C.CloudCollection({noiseDetail:16,noiseOffset:C.Cartesian3.ZERO})); }catch(e){ cloudCol=false; return; } cloudN=-1; }
@@ -319,7 +322,7 @@ function cloudsTick(S){ if(!w||!C.CloudCollection)return; const sc=w.scene;
       const c=cloudCol.add({position:C.Cartesian3.fromDegrees(0,0,0),scale:new C.Cartesian2(wdt,hgt),maximumSize:new C.Cartesian3(45+r(3)*25,14+r(4)*6,13+r(5)*6),slice:0.32+r(6)*0.12,brightness:1});
       c._u={x:(r(7)-0.5)*2*CLR,y:(r(8)-0.5)*2*CLR,z:r(9)*700}; } cloudMood(); }
   // wrap the field around the plane, like a treadmill
-  const jump=!cloudAt||Math.abs(S.lat-cloudAt.lat)+Math.abs(S.lon-cloudAt.lon)>0.2, base=jump?(S.d?S.d.gElev:0)+(CZ.delta||0)+1400:cloudAt.b;
+  const jump=!cloudAt||Math.abs(S.lat-cloudAt.lat)+Math.abs(S.lon-cloudAt.lon)>0.2, base=jump?(S.d?S.d.gElev:0)+(CZ.delta||0)+(FS.wx&&FS.wx.p?FS.wx.p.base+200:1400):cloudAt.b;
   const kx=111320*Math.cos(S.lat*DEG), ky=110950;
   if(jump||Math.abs(S.lat-cloudAt.lat)*ky>2000||Math.abs(S.lon-cloudAt.lon)*kx>2000){ cloudAt={lat:S.lat,lon:S.lon,b:base};
     const ex=S.lon*kx, ny=S.lat*ky;
