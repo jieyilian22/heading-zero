@@ -3,7 +3,7 @@
 'use strict';
 const sim=FS.sim, S=FS.S, W=FS.world, D=FS.disp; const {DEG,FT,KT,clamp,dist,brg,wrap180,wrap360}=sim;
 const $=id=>document.getElementById(id);
-const opt={mode:'casual',ac:'A320N',from:'YSSY',to:'YMML',depRwy:null,arrRwy:null,start:'runway',tod:'day',wx:'calm',sky:'few'};
+const opt={mode:'casual',ac:'A320N',from:'YSSY',to:'YMML',depRwy:null,arrRwy:null,start:'runway',tod:'day',wx:'calm',sky:'few'}; FS.opt=opt;
 let state='menu', view='cockpit', camera, cockpitRoot, head={yaw:0,pitch:-8,fov:62}, chase={yaw:0,pitch:12,dist:58}, flyby=null;
 try{ const sv=JSON.parse(localStorage.getItem('fd-opt')||'{}'); Object.assign(opt,sv); }catch(e){}
 const EXPERT_ON=/[?&]expert\b/.test(location.search); if(!EXPERT_ON&&opt.mode==='study')opt.mode='casual';
@@ -54,11 +54,11 @@ function buildMenu(){
   if(EXPERT_ON){const eb=$('expertBtn'); if(eb){eb.disabled=false; eb.querySelector('.soon').textContent='Preview';}}
   $('modeSeg').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;opt.mode=b.dataset.v;document.querySelectorAll('#modeSeg button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(opt.mode==='study'&&opt.start==='runway'){} simpleUI(); preview();};
   $('advToggle').onclick=e=>{e.preventDefault();document.body.classList.toggle('showadv');$('advToggle').textContent=document.body.classList.contains('showadv')?'Hide advanced options':'Show advanced options';};
-  $('from').onchange=()=>{opt.from=$('from').value;opt.depRwy=null;fillRwys();preview();};
-  $('to').onchange=()=>{opt.to=$('to').value;opt.arrRwy=null;fillRwys();preview();};
-  $('depRwy').onchange=()=>{opt.depRwy=$('depRwy').value;preview();}; $('arrRwy').onchange=()=>{opt.arrRwy=$('arrRwy').value;preview();};
+  $('from').onchange=()=>{opt.from=$('from').value;opt.depRwy=null;rwyMan.dep=false;fillRwys();preview();liveWx();};
+  $('to').onchange=()=>{opt.to=$('to').value;opt.arrRwy=null;rwyMan.arr=false;fillRwys();preview();liveWx();};
+  $('depRwy').onchange=()=>{opt.depRwy=$('depRwy').value;rwyMan.dep=true;preview();}; $('arrRwy').onchange=()=>{opt.arrRwy=$('arrRwy').value;rwyMan.arr=true;preview();};
   $('start').onchange=()=>{opt.start=$('start').value;preview();}; $('wx').onchange=()=>{opt.wx=$('wx').value;fillRwys(true);preview();};
-  $('fly').onclick=startFlight;
+  $('fly').onclick=startFlight; liveWx();
   const sc=$('scenery'), CZ=FS.cz; if(sc){ const ok=CZ&&CZ.supported(); sc.querySelectorAll('option[value=real],option[value=osm]').forEach(o=>o.disabled=!ok); sc.value=ok?W.sceneryValue():'classic';
     sc.onchange=()=>{ const want=sc.value, got=CZ.setScenery(want); sc.value=got==='google'?'real':got;
       if(want!=='classic'&&got==='classic')toast('Real-world scenery could not start on this computer.',5000);
@@ -68,7 +68,8 @@ function buildMenu(){
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function loadTerrain(){ const l=[...new Set([opt.from,opt.to])]; FS.terrain.unloadExcept(l); l.forEach(ic=>FS.terrain.loadApt(ic)); }
 function simpleUI(){ if(opt.mode!=='kids'&&opt.to===opt.from){ opt.to=opt.from==='YMML'?'YSSY':'YMML'; opt.arrRwy=null; const t=$('to'); if(t)t.value=opt.to; } setTimeout(cockpitSimplify,0); W.setKids&&W.setKids(opt.mode==='kids'); document.body.classList.toggle('simple',opt.mode!=='study'); document.body.classList.toggle('kids',opt.mode==='kids'); if(opt.mode==='kids')kidTripUI(); }
-function windFor(){ const ar=sim.APT[opt.to].ends.find(e=>e.id===opt.arrRwy)||sim.APT[opt.to].ends[0]; const base=ar.hdg; const w={calm:[base+10,3,false],light:[base+25,9,false],moderate:[base+60,15,false],strong:[base+45,25,true]}[opt.wx]; return {dir:Math.round(wrap360(w[0])/10)*10,spd:w[1],gust:w[2]}; }
+function windFor(){ const L=FS.lwx; if(L&&L.on()){ const w=L.windFor(opt.start==='final'||opt.start==='tod'?'arr':'dep'); if(w)return {dir:Math.round(w.dir/10)*10||360,spd:w.spd,gust:w.gust,gustKt:w.gustKt}; }
+  const ar=sim.APT[opt.to].ends.find(e=>e.id===opt.arrRwy)||sim.APT[opt.to].ends[0]; const base=ar.hdg; const w={calm:[base+10,3,false],light:[base+25,9,false],moderate:[base+60,15,false],strong:[base+45,25,true]}[opt.wx]; return {dir:Math.round(wrap360(w[0])/10)*10,spd:w[1],gust:w[2]}; }
 function fillRwys(keep){
   const f=sim.APT[opt.from], t=sim.APT[opt.to];
   const longest=a=>[...a.ends].sort((x,y)=>y.len-x.len);
@@ -86,8 +87,9 @@ function summary(){
     ['DIST',`${Math.round(d)} NM · BLOCK ${String(Math.floor(tmin/60)).padStart(2,'0')}:${String(Math.round(tmin%60)).padStart(2,'0')}`],
     ['FUEL',`${(S.fuel/1000).toFixed(1)} T · TOW ${(m/1000).toFixed(1)} T`],
     ['CRZ',`FL${String(S.fms.crzFL).padStart(3,'0')}`],
-    ['WIND',`${String(w.dir).padStart(3,'0')}°/${w.spd}${w.gust?'G'+Math.round(w.spd*1.4):''} KT`]];
+    ['WIND',`${String(w.dir).padStart(3,'0')}°/${w.spd}${w.gust?'G'+(w.gustKt||Math.round(w.spd*1.4)):''} KT`]];
   let html=lines.map(([k,v])=>`<div><span class="k">${k.padEnd(6,' ')}</span><span class="v">${esc(v)}</span></div>`).join('');
+  const L=FS.lwx; if(L&&L.on()){ if(L.dep||L.arr){ for(const m of [L.dep,L.arr].filter((m,i,a)=>m&&a.indexOf(m)===i))html+=`<div class="mt">${esc(m.src==='metar'?m.raw:m.icao+' '+L.words(m))}</div>`; } else html+=`<div class="mt">LIVE WEATHER LOADING…</div>`; }
   if(d>range)html+=`<div class="w">BEYOND ${esc(sim.AC.name).toUpperCase()} RANGE (~${range} NM). Pick a closer pair.</div>`;
   if(opt.from===opt.to)html+=`<div class="c">CIRCUIT: same departure and arrival.</div>`;
   if(opt.mode==='study'&&opt.start==='cold')html+=`<div class="c">COLD AND DARK: use the checklist (Tab).</div>`;
@@ -106,13 +108,14 @@ function resetFlight(){ if(state!=='flight')return; $('report').style.display='n
 async function startFlight(ov){
   const fb=$('fly'); const old=fb.textContent; fb.textContent='Loading scenery…'; fb.disabled=true;
   try{ await FS.terrain.initP; await Promise.all([...new Set([opt.from,opt.to])].map(ic=>FS.terrain.loadApt(ic))); }catch(e){}
+  if(FS.lwx&&FS.lwx.on()){ try{ await Promise.race([liveWx(),new Promise(r=>setTimeout(r,8000))]); }catch(e){} }
   fb.textContent=old; fb.disabled=false; startFlightNow(ov);
 }
 function startFlightNow(ov){ if(typeof ov==='string'){ const keep=opt.start; opt.start=ov; try{ startFlightNow(); } finally{ opt.start=keep; } return; }
   try{document.activeElement&&document.activeElement.blur();}catch(e){} canvasEl.focus&&canvasEl.focus();
   FS.audio.init(); const w=windFor(); lastStart=opt.mode==='kids'?'explore':opt.start; lastFrom=opt.from; lastTo=opt.to;
   sim.setup({mode:opt.mode,mini:opt.mode==='kids',scenic:opt.mode!=='study',from:opt.from,to:opt.to,depRwy:opt.depRwy,arrRwy:opt.arrRwy,start:opt.start,windDir:w.dir,windSpd:w.spd,gust:w.gust});
-  sim.step(0.001); W.setOrigin(S.lat,S.lon); W.loadAirports([...new Set([opt.from,opt.to])]); loadTerrain(); W.setWeather(opt.sky); W.setTime(opt.tod,opt.from); $('todFly').classList.remove('open');
+  sim.step(0.001); W.setOrigin(S.lat,S.lon); W.loadAirports([...new Set([opt.from,opt.to])]); loadTerrain(); W.setWeather(opt.sky); FS.lwx&&FS.lwx.start(opt.start); W.setTime(opt.tod,opt.from); $('todFly').classList.remove('open');
   addHoops();
   state='flight'; document.body.classList.add('inflight'); $('menu').style.display='none'; $('hud').style.display='block'; setView(opt.start==='tod'?'chase':'cockpit');
   head={yaw:0,pitch:-7,fov:64}; S.events=[]; W.setAircraft(opt.ac); if(cockpitRoot)cockpitRoot.position.z=-14.8+(sim.AC.deckZ||0); lastStepT=performance.now();
@@ -443,6 +446,7 @@ function frame(now){
     events();
   }
   if(FS.atc&&(state==='flight'||state==='paused'))FS.atc.tick(now,state);
+  if(state==='flight'&&FS.lwx&&!S.paused)FS.lwx.tick(dtR*(S.timeAccel||1));
   if(state==='flight')W.timeTick(dtR*(S.timeAccel||1)); todClock(now);
   if(state!=='menu'||true){ W.update(camera,dtR,state==='menu'?'chase':view); if(state!=='menu')landmarkLabels(); }
   updateCamera(dtR);
@@ -807,11 +811,24 @@ const WXI={clear:SVG('<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 1
   overcast:SVG('<path d="M5 13.5h10a3.4 3.4 0 0 0 .1-6.8 4.8 4.8 0 0 0-9.2-.8A3.8 3.8 0 0 0 5 13.5z"/><path d="M8.5 19.5h11a3.4 3.4 0 0 0 .7-6.7"/>'),
   rain:SVG('<path d="M6.5 14.5h11a4 4 0 0 0 .2-8 5.6 5.6 0 0 0-10.7-1A4.5 4.5 0 0 0 6.5 14.5z"/><path d="M8 17.5l-1 3M12 17.5l-1 3M16 17.5l-1 3"/>'),
   storm:SVG('<path d="M6.5 14.5h11a4 4 0 0 0 .2-8 5.6 5.6 0 0 0-10.7-1A4.5 4.5 0 0 0 6.5 14.5z"/><path d="M12.5 13l-2.5 4.2h3l-2 4.3"/><path d="M7.5 17.5l-1 2.5M17 17.5l-1 2.5"/>')};
+WXI.live=SVG('<path d="M4 15.5h8.5a3.2 3.2 0 0 0 .2-6.4 4.4 4.4 0 0 0-8.4-.7A3.5 3.5 0 0 0 4 15.5z"/><path d="M16 9.5a4.5 4.5 0 0 1 0 6M18.6 7a8 8 0 0 1 0 11"/><circle cx="14.5" cy="12.5" r="0.9"/>');
 const WXS={clear:'Sunny',few:'Light',cloudy:'Broken',overcast:'Grey',rain:'Showers',storm:'Thunder'};
+/* ---------------- live weather ---------------- */
+// Real METARs for the route: weather, wind and QNH, and the runway in use picked from the wind (unless you picked one yourself).
+const rwyMan={dep:false,arr:false};
+function wxLabel(){ const L=FS.lwx; if(!FS.wx)return ''; if(L&&L.on())return 'LIVE'+(L.cur?' '+FS.wx.NAME[L.cur.k].toUpperCase():''); return FS.wx.NAME[opt.sky||'few'].toUpperCase(); }
+function liveWx(force){ const L=FS.lwx; if(!L||!L.on())return Promise.resolve();
+  return L.load(force).then(()=>{ if(!L.on())return;
+    if(L.err)toast('Live weather is not available right now, so you get Fair weather and the wind setting.',6000);
+    if(!rwyMan.dep)opt.depRwy=L.runway(sim.APT[opt.from],L.dep,opt.depRwy);
+    if(!rwyMan.arr)opt.arrRwy=L.runway(sim.APT[opt.to],L.arr,opt.arrRwy);
+    if(state==='menu'){ fillRwys(true); preview(); try{depRender();}catch(e){} } else W.setWeather('live');
+    wxAll(); }); }
 function wxRender(box,inFlight){ if(!box||!FS.wx)return; const sel=opt.sky||'few';
-  box.innerHTML='<div class="todp wxp">'+FS.wx.LIST.map(v=>`<button data-v="${v}" aria-pressed="${sel===v}"><i aria-hidden="true">${WXI[v]}</i><b>${FS.wx.NAME[v]}</b><small>${WXS[v]}</small></button>`).join('')+'</div>';
+  box.innerHTML='<div class="todp wxp">'+FS.wx.LIST.map(v=>`<button data-v="${v}" aria-pressed="${sel===v}"><i aria-hidden="true">${WXI[v]}</i><b>${FS.wx.NAME[v]}</b><small>${WXS[v]}</small></button>`).join('')+'</div>'+
+    `<button class="wxlive" data-v="live" aria-pressed="${sel==='live'}" title="Real weather right now, from the airports' METAR reports"><i aria-hidden="true">${WXI.live}</i><b>Live weather</b><small>Real METARs for your airports, right now</small></button>`;
   if(box._bound)return; box._bound=true;
-  box.addEventListener('click',e=>{ const b=e.target.closest('button[data-v]'); if(!b)return; opt.sky=b.dataset.v; W.setWeather(opt.sky); todSave(); wxAll(); try{summary();}catch(err){} try{fidsRender();}catch(err){} }); }
+  box.addEventListener('click',e=>{ const b=e.target.closest('button[data-v]'); if(!b)return; opt.sky=b.dataset.v; W.setWeather(opt.sky); todSave(); wxAll(); if(opt.sky==='live')liveWx(); else if(state==='menu'){ preview(); } try{summary();}catch(err){} try{fidsRender();}catch(err){} }); }
 function wxAll(){ wxRender($('wxSet'),false); wxRender($('wxMenu'),false); wxRender($('wxKid'),false); if($('todFly').classList.contains('open'))wxRender($('wxFlyBox'),true); }
 let todT=0; function todClock(now){ if(now-todT<1000)return; todT=now; const b=$('bTime'); if(state!=='menu'&&b&&W.clock){ const t=W.clock().label; if(b.dataset.t!==t){ b.dataset.t=t; b.innerHTML=ICON.clock+'<span>'+t+'</span>'; } }
   if(now%30000<1000){ /* keep the Now times fresh */ const ae=document.activeElement; if(state==='menu'&&!(ae&&ae.type==='range'))todRender(opt.mode==='kids'?$('todKid'):$('todMenu'),false); } }
@@ -950,12 +967,16 @@ function qrcData(ph){ const nu=noseUpKey(), nd=nu==='↑'?'↓':'↑', vr=S.fms&
   if(ph==='cruise')return {t:'CRUISE',cols:[['AUTOMATION',[['A','Autopilot',1],['⇧ A','Autothrust',0,1],['T','Speed up time',1]]],['LOOK AROUND',[['C','Camera'],['L','Labels'],['Esc','Pause']]]],tip:'Autopilot on with <b>A</b> above 1,000 ft, then <b>T</b> speeds up time on long flights.'};
   return {t:'LANDING',cols:[['CONFIGURE',[['F','Flaps',1],['G','Gear down',1],['K','Speed brake']]],['TOUCHDOWN',[['S','Idle'],[nu,'Flare'],['Space','Brakes',0,1],['U','Reverse']]]],tip:`Flaps and gear down by 10 nm. Idle at 20 ft, a little <b>${nu}</b>, then hold <b>Space</b>.`}; }
 function qrcPhase(){ if(opt.mode==='kids')return 'explore'; const p=S.fms&&S.fms.phase||'PREFLIGHT'; if(p==='PREFLIGHT'||p==='TAKEOFF')return 'takeoff'; if(p==='CLIMB'||p==='CRUISE')return 'cruise'; return 'landing'; }
+// live weather on the briefing card: the METAR as reported, then in plain English
+function qrcMetar(o){ const L=FS.lwx; if(!o.brief||!L||!L.on())return ''; const arr=opt.start==='final'||opt.start==='tod', m=arr?L.arr||L.dep:L.dep||L.arr; if(!m)return '';
+  const r=arr?S.fms.arrRwy:S.fms.depRwy, rw=r&&opt.mode!=='kids'?' Runway in use: '+r.id+'.':'';
+  return `<div class="tip metar"><i>WX</i><div><code>${esc(m.src==='metar'?m.raw:m.icao+' · model weather, no METAR')}</code>${esc(L.words(m))}${esc(rw)} <small>Observed ${esc(L.age(m))}.</small></div></div>`; }
 function qrcShow(ph,o){ o=o||{}; const r=$('report'),c=$('reportCard'); c.className='card qrcCard'; const d=qrcData(ph);
   let hn=0; const key=([k,n,hl,w])=>`<div class="k${hl?' hl':''}" style="--n:${hl?hn++:0}"><b class="${w||k.length>2?'w':''}">${esc(k)}</b><span>${esc(n)}</span></div>`;
   const tabs=ph==='explore'?'':`<div class="tabs">${QRC_ORDER.map((p,i)=>`<button data-p="${p}" aria-pressed="${p===ph}">${i+1} ${p.toUpperCase()}</button>`).join('')}</div>`;
   c.innerHTML=`<div class="qrc"><div class="top"><div><small>QUICK REFERENCE HANDBOOK · A320NEO</small><h2>${d.t}</h2></div>${tabs||`<div class="pg">QRH ${ph==='explore'?'0.01':''}<br>REV 01</div>`}</div>
    <div class="grp">${d.cols.map(([h,ks])=>`<div class="col"><small>${h}</small><div class="kr">${ks.map(key).join('')}</div></div>`).join('')}</div>
-   <div class="tip"><i>TIP</i><div>${d.tip}</div></div>
+   ${qrcMetar(o)}<div class="tip"><i>TIP</i><div>${d.tip}</div></div>
    <div class="ft"><span>${o.brief?'Any key to start':'H opens this card · any key closes'}</span><span style="display:flex;gap:8px">${o.brief?'':'<button id="qrcAll">All controls</button>'}<button class="pri" id="tkGo">${o.brief?(ph==='explore'?'FLY':'Got it'):'Close'}</button></span></div></div>`;
   r.style.display='grid'; r.classList.add('qrcOn'); if(o.pause)S.paused=true;
   const go=()=>{ r.style.display='none'; r.classList.remove('qrcOn'); c.className='card'; if(o.pause){ S.paused=false; lastStepT=performance.now(); } canvasEl.focus&&canvasEl.focus(); o.after&&o.after(); };
@@ -987,7 +1008,7 @@ function depRow(d,i){ const on=i===depSel, dis=d.id==='expert'&&!EXPERT_ON, k=DE
   return `<button class="row${on?' on':''}" data-i="${i}" ${dis?'disabled aria-disabled="true"':''} aria-current="${on}"><span>[${k[0]}]</span><small>${dis?'SOON':k[1]}</small></button>`; }
 function depRender(flipI){ const r=$('depRows'); if(!r)return; if(r.children.length!==DEP.length)r.innerHTML=DEP.map(depRow).join('');
   else [...r.children].forEach((b,i)=>{ b.classList.toggle('on',i===depSel); b.setAttribute('aria-current',i===depSel); });
-  const d=DEP[depSel], clk=depClock(), w=windFor(), wx=(FS.wx?FS.wx.NAME[opt.sky||'few'].toUpperCase():'');
+  const d=DEP[depSel], clk=depClock(), w=windFor(), wx=wxLabel();
   $('depClock').textContent=clk;
   $('depLog').textContent='*** A320NEO FMGS  HZ-OS V1.0 ***\n>ORIGIN '+opt.from+'  '+cityName(opt.from).toUpperCase()+'\n>WIND '+String(w.dir).padStart(3,'0')+'/'+w.spd+'KT  '+wx+'\n>PHOTOREAL CITIES  '+(document.body.classList.contains('cesium')?'ONLINE':'STANDBY')+'\n>314 LANDMARKS LOADED\n>REAL SKY / TIME OF DAY ENABLED';
   $('acars').innerHTML=`<div class="rterm"><div class="t"><span>ACARS ${String(140+depSel).padStart(4,'0')} / ${esc(clk)}</span><span>HEADING ZERO V1.0</span></div>${esc(d.txt.replace(/\n/g,' '))}<div class="go">&gt; ${d.id==='settings'?'PRESS ENTER TO OPEN':'PRESS ENTER TO BOARD'}</div></div>`;
@@ -1004,7 +1025,7 @@ function fidsRender(){ const r=$('fidsRows'); if(!r||document.body.classList.con
   r.innerHTML=rows.map(x=>`<div class="row${x.me?' on':''}"><i class="ar"></i><div>${fl(x.t,5)}</div><div>${fl(x.n,13)}</div><div class="gt">${fl(x.g,2)}</div><div class="st ${x.st==='BOARDING'?'go':x.st==='DELAYED'?'':''}">${fl(x.st,10)}</div></div>`).join('');
   if(flip)[...r.children].forEach(c=>c.classList.add('flip'));
   $('fidsClock').textContent=cityName(opt.from).toUpperCase()+' · '+depClock(); $('fidsNote').textContent=me.f+' · '+(ex?'SCENIC FLIGHT':'A320NEO')+' · CHECK-IN OPEN';
-  const w=windFor(), wx=(FS.wx?FS.wx.NAME[opt.sky||'few'].toUpperCase():'');
+  const w=windFor(), wx=wxLabel();
   $('stubFrom').textContent=opt.from; $('stubTime').textContent=me.t;
   if(ex){ // Explore: a scenic tour pass, not an airport-to-the-same-airport ticket
     const cl=Math.cos(from.lat*DEG), n=((FS.landmarks&&FS.landmarks.list)||[]).filter(l=>{ const dy=(l.lat-from.lat)*110.95, dx=(l.lon-from.lon)*111.32*cl; return dx*dx+dy*dy<60*60; }).length;
@@ -1191,6 +1212,6 @@ function boot(){
   kidBind(); flyPadBind(); $('tutBtn').onclick=()=>TUT.startLesson(0); depBind(); rmBind(); if(/[?&]notitle\b/.test(location.search))depShow(); else titleShow();
   requestAnimationFrame(frame);
 }
-FS.dbg={opt,startFlight,setView,fillRwys,simpleUI,TUT,kidLand,kidGo,LG,get state(){return state;},get view(){return view;},chase,get head(){return head;}};
+FS.dbg={opt,liveWx,summary,rwyMan,startFlight,setView,fillRwys,simpleUI,TUT,kidLand,kidGo,LG,get state(){return state;},get view(){return view;},chase,get head(){return head;}};
 (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(boot,boot);
 })();

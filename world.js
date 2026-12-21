@@ -91,7 +91,7 @@ function buildClouds(){ cloudGroup=new THREE.Group(); scene.add(cloudGroup); con
   for(let i=0;i<140;i++){ const m=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,opacity:0.85,fog:true}); const s=new THREE.Sprite(m); const sz=600+r()*1500; s.scale.set(sz*1.6,sz*0.6,1); s.userData={x:(r()-0.5)*40000,z:(r()-0.5)*40000,y:0,j:r()}; cloudGroup.add(s); clouds.push(s);} }
 // weather.js sets how many cumulus (classic scenery sprites) and their base above the ground
 W.setCloudCount=function(n,base){ clouds.forEach((c,i)=>{c.visible=i<n;}); W.cloudBase=(base||1200)+300; };
-W.setWeather=function(k){ if(FS.wx)FS.wx.set(k); };
+W.setWeather=function(k){ if(!FS.wx)return; if(k==='live'&&FS.lwx){ if(FS.lwx.dep||FS.lwx.arr)FS.lwx.setSky(FS.lwx.side||'dep'); else FS.wx.set('few'); } else FS.wx.set(k); };
 
 
 /* ---------- terrain mesh (non-uniform grid around the aircraft) ---------- */

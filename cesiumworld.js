@@ -262,7 +262,7 @@ function mood(){ if(!w||!look)return; const sc=w.scene, lk=look, key=FS.tod.buck
   const el=sky.el, under=lk.wxUnder||0; sc.skyBox.show=el<-6&&under<0.35; sc.skyAtmosphere.show=el>-10;
   // under a cloud deck: a flat grey sky, no sun or moon disc, thicker fog on the distant ground
   const A=sc.skyAtmosphere; A.saturationShift=lk.skyS||0; A.brightnessShift=lk.skyB||0;
-  if(CZ.fog0===undefined)CZ.fog0=sc.fog.density; sc.fog.density=CZ.fog0*(lk.hazeK0?Math.min(6,lk.hazeK/lk.hazeK0):1);
+  if(CZ.fog0===undefined)CZ.fog0=sc.fog.density; sc.fog.density=CZ.fog0*(lk.hazeK0?Math.min(lk.hazeK>lk.hazeK0*6?40:6,lk.hazeK/lk.hazeK0):1);
   sc.backgroundColor=C.Color.fromCssColorString(el<-10?'#04070f':'#000000'); if(sc.sun)sc.sun.show=!lk.sunHide; if(sc.moon)sc.moon.show=!lk.sunHide; sc.sunBloom=false;
   if(osm&&!shaderOff){ if(styleKey!==key||!osm.style){ styleKey=key; osm.style=buildingStyle(key==='dusk'?'dusk':key); } if(osm.customShader)osm.customShader.setUniform('u_night',lk.lights); }
   if(g&&gLevel>0){ try{ if(!gShader||gShader._lvl!==gLevel){ gShader=gLevel===2?googleShader():googleTint(); gShader._lvl=gLevel; }
@@ -441,7 +441,7 @@ CZ.mapCredits=function(z,x,y){ if(!g2d)return null; let cr; try{ cr=g2d.getTileC
   if(logo&&(!g2dLogo||g2dLogo.src!==logo)){ g2dLogo=new Image(); g2dLogo.src=logo; }
   return {logo:g2dLogo&&g2dLogo.complete&&g2dLogo.naturalWidth?g2dLogo:null, text:text.join(' · ')}; };
 CZ.debug=function(){ const gl=w?w.scene.globe:null;
-  return {on:CZ.on,failed:CZ.failed,why:CZ.why,err:CZ.err,kind:CZ.kind,g3d:CZ.g3d,gState,gLoads,gErr:CZ.gErr||null,delta:CZ.delta,
+  return {on:CZ.on,gLevel,failed:CZ.failed,why:CZ.why,err:CZ.err,kind:CZ.kind,g3d:CZ.g3d,gState,gLoads,gErr:CZ.gErr||null,delta:CZ.delta,
     N:Object.fromEntries(Object.entries(Nmap).map(([k,v])=>[k,v.N])),GA:Object.fromEntries(Object.entries(GA).map(([k,v])=>[k,+v.off.toFixed(2)+'/'+v.n])),
     img:imgReady,terrain:!!CZ.tp,osm:osm?osm.tilesLoaded:null,globe:gl?gl.tilesLoaded:null,google:g?g.tilesLoaded:null,loadedOnce,
     loaded:CZ.kind==='google'?!!(g&&g.tilesLoaded):!!(gl&&gl.tilesLoaded&&(!osm||osm.tilesLoaded))}; };

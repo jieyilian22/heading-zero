@@ -21,13 +21,14 @@ const P={
   rain:    {cu:0, cuC:0,  deck:1,   base:650,  thick:1100,grey:0.72, rain:0.65,storm:0},
   storm:   {cu:0, cuC:0,  deck:1,   base:480,  thick:1800,grey:0.88, rain:1,   storm:1}};
 WX.P=P; WX.LIST=['clear','few','cloudy','overcast','rain','storm'];
-WX.NAME={clear:'Clear',few:'Fair',cloudy:'Cloudy',overcast:'Overcast',rain:'Rain',storm:'Storm'};
+WX.NAME={clear:'Clear',few:'Fair',cloudy:'Cloudy',overcast:'Overcast',rain:'Rain',storm:'Storm',live:'Live'};
 WX.k='few'; WX.p=P.few;
 // What the camera sees right now: under = under the deck (0..1), inCloud 0..1, rain falling here 0..1.
 WX.under=0; WX.inCloud=0; WX.rainHere=0; WX.flash=0;
-let baseMSL=null, scene=null, deck=null, veil=null, rain=null, t0=performance.now();
+let baseMSL=null, scene=null, deck=null, fog=null, veil=null, rain=null, t0=performance.now();
 
-WX.set=function(k){ if(!P[k])k='few'; WX.k=k; WX.p=P[k]; baseMSL=null;
+// over: live-weather tweaks on top of the preset (base, deck cover, cumulus count, rain, visM = visibility in m, fogTop = murk depth in m)
+WX.set=function(k,over){ if(!P[k])k='few'; WX.k=k; WX.p=over?Object.assign({},P[k],over):P[k]; if(over&&over.cu!=null)WX.p.cuC=Math.round(over.cu*2.2); baseMSL=null; lastLow=-1;
   const W=FS.world; if(W&&W.setCloudCount)W.setCloudCount(WX.p.cuC,WX.p.base); if(FS.cz&&FS.cz.setCumulus)FS.cz.setCumulus(WX.p.cu);
   if(W&&W.applySky)W.applySky(); };
 
@@ -43,6 +44,11 @@ WX.grade=function(lk){ const p=WX.p, o=Object.assign({},lk); if(!p)return o;
   const gh=grey(lk.haze).map(v=>v*dim), gs=grey(lk.hazeSun).map(v=>v*dim);
   o.haze=mix(lk.haze,gh,g); o.hazeSun=mix(lk.hazeSun,gh,g*0.9+0.1*(g>0)); o.hazeK0=lk.hazeK; o.hazeK=lk.hazeK*(1+g*1.5+p.rain*5);
   o.vis=lk.vis/(1+g+p.rain*4);
+  // reported visibility (live weather): thick murk near the ground, thinning out above its top
+  if(p.visM&&WX.low>0){ const kv=1.7/p.visM, f=WX.low, gm=Math.min(1,(1-p.visM/9000)*1.2)*f;
+    void kv;
+    const gh2=grey(lk.haze).map(v=>v*(0.8+0.2*(lk.sun||0)));
+    o.haze=mix(o.haze,gh2,gm*0.8); o.hazeSun=mix(o.hazeSun,gh2,gm*0.8); o.fog=mix(lk.fog,gh2,gm); o.hor=mix(o.hor,gh2,gm*0.7); }
   // the sky and sunlight on the plane: only while under the deck
   o.top=mix(lk.top,grey(lk.hor).map(v=>v*dim*0.9),gu); o.hor=mix(lk.hor,grey(lk.hor).map(v=>v*dim),gu); o.fog=mix(lk.fog,gh,Math.max(gu,g*0.5));
   o.sun=lk.sun*(1-0.85*gu); o.hemi=lk.hemi*(1+0.25*gu)*(1-0.35*gu*g); o.amb=lk.amb*(1+0.6*gu);
@@ -58,7 +64,7 @@ float wxn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
 float wxf(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<5;i++){ s+=a*wxn(p); p=p*2.03+vec2(17.0,9.0); a*=0.5; } return s; }`;
 function deckMat(){ return new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false,
   uniforms:{cover:{value:1},under:{value:new THREE.Color()},topC:{value:new THREE.Color()},haze:{value:new THREE.Color()},cam:{value:new THREE.Vector3()},
-    off:{value:new THREE.Vector2()},sunXZ:{value:new THREE.Vector2(1,0)},isTop:{value:0},R:{value:70000},dark:{value:0}},
+    off:{value:new THREE.Vector2()},sunXZ:{value:new THREE.Vector2(1,0)},isTop:{value:0},R:{value:70000},dark:{value:0},fogK:{value:0}},
   vertexShader:`#include <common>
 #include <logdepthbuf_pars_vertex>
 varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;
@@ -66,7 +72,7 @@ varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; g
 }`,
   fragmentShader:`#include <common>
 #include <logdepthbuf_pars_fragment>
-uniform float cover,isTop,R,dark; uniform vec3 under,topC,haze,cam; uniform vec2 off,sunXZ; varying vec3 vW;`+NOISE+`
+uniform float cover,isTop,R,dark,fogK; uniform vec3 under,topC,haze,cam; uniform vec2 off,sunXZ; varying vec3 vW;`+NOISE+`
 void main(){
 #include <logdepthbuf_fragment>
   vec2 q=(vW.xz+off)/2200.0; float d=length(vW.xz-cam.xz); float far=smoothstep(R*0.2,R*0.9,d);
@@ -83,9 +89,33 @@ void main(){
     // the base: darker, heavier lumps with paler gaps between them
     float m=smoothstep(0.32,0.78,n); c=under*mix(1.0,mix(1.2,0.7,m),k)*(1.0-dark*0.3*m);
   }
-  c=mix(c,haze,far*(isTop>0.5?0.55:0.8));
-  gl_FragColor=vec4(c,a*(1.0-smoothstep(0.93*R,R,d)));
+  // in fog or mist (live weather) the deck melts into the murk with distance and fills the gap down to the horizon
+  float fz=1.0-exp(-d*fogK);
+  c=mix(c,haze,max(far*(isTop>0.5?0.55:0.8),fz));
+  gl_FragColor=vec4(c,max(a,fz)*(1.0-smoothstep(0.93*R,R,d)));
 }`}); }
+// Ground fog, mist and haze (live weather): a layer from the ground up to its top. For each pixel the shader works out how
+// far the view ray runs through the layer before it meets the (flat) ground, and fogs it by that much. So the runway
+// fades out ahead, the sky stays clear above shallow fog, and from above the layer looks like a blanket.
+function fogMat(){ return new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,fog:false,
+  uniforms:{cam:{value:new THREE.Vector3()},gY:{value:0},topY:{value:200},k:{value:0},col:{value:new THREE.Color()}},
+  vertexShader:`#include <common>
+#include <logdepthbuf_pars_vertex>
+varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;
+#include <logdepthbuf_vertex>
+}`,
+  fragmentShader:`#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform vec3 cam,col; uniform float gY,topY,k; varying vec3 vW;
+void main(){
+#include <logdepthbuf_fragment>
+  vec3 d=normalize(vW-cam); float tEnd=60000.0;
+  if(d.y<-1e-4) tEnd=min(tEnd,(gY-cam.y)/d.y);
+  float t0,t1;
+  if(abs(d.y)<1e-5){ bool inside=cam.y<topY; t0=0.0; t1=inside?tEnd:0.0; }
+  else { float ta=(gY-cam.y)/d.y, tb=(topY-cam.y)/d.y; t0=max(0.0,min(ta,tb)); t1=min(tEnd,max(ta,tb)); }
+  float a=1.0-exp(-k*max(0.0,t1-t0));
+  gl_FragColor=vec4(col,a); }`}); }
 function veilMat(){ return new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,side:THREE.BackSide,fog:false}); }
 function rainMat(){ return new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,
   uniforms:{t:{value:0},cam:{value:new THREE.Vector3()},fall:{value:new THREE.Vector3(0,-9,0)},rel:{value:new THREE.Vector3()},box:{value:60},rmin:{value:3},col:{value:new THREE.Color(0.8,0.82,0.86)},alpha:{value:0.4}},
@@ -114,6 +144,7 @@ WX.init=function(sc){ scene=sc; const grp=new THREE.Group(); grp.userData.wx=tru
   const geo=new THREE.PlaneGeometry(140000,140000,1,1); geo.rotateX(-Math.PI/2);
   deck={lo:new THREE.Mesh(geo,deckMat()),hi:new THREE.Mesh(geo,deckMat())}; deck.hi.material.uniforms.isTop.value=1;
   for(const m of [deck.lo,deck.hi]){ m.frustumCulled=false; m.renderOrder=5; grp.add(m); }
+  fog=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),fogMat()); fog.frustumCulled=false; fog.renderOrder=4; fog.visible=false; grp.add(fog);
   veil=new THREE.Mesh(new THREE.SphereGeometry(1,24,12),veilMat()); veil.frustumCulled=false; veil.renderOrder=9; grp.add(veil);
   const g=new THREE.BufferGeometry(), seed=new Float32Array(NDROP*2*4), pos=new Float32Array(NDROP*2*3);
   for(let i=0;i<NDROP;i++)for(let e=0;e<2;e++){ const j=(i*2+e)*4; seed[j]=Math.random(); seed[j+1]=Math.random(); seed[j+2]=Math.random(); seed[j+3]=e?0.5+Math.random()*0.49:Math.random()*0.49; }
@@ -122,6 +153,7 @@ WX.init=function(sc){ scene=sc; const grp=new THREE.Group(); grp.userData.wx=tru
   g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('seed',new THREE.BufferAttribute(seed,4));
   rain=new THREE.LineSegments(g,rainMat()); rain.frustumCulled=false; rain.renderOrder=7; grp.add(rain); };
 
+let lastLow=-1; WX.low=0;
 let lastUnder=-1, flashT=0, nextFlash=8, flashSeq=[], thunderAt=[];
 const _c=new THREE.Color(), _v=new THREE.Vector3();
 // Called every frame from the world update. ap = plane position, camera = the view camera.
@@ -132,7 +164,9 @@ WX.tick=function(camera,dt,view,ap){ if(!deck)return; const p=WX.p, lk=FS.world.
   const lo=baseMSL, hi=baseMSL+p.thick, cy=camera.position.y; WX.dbg={lo,hi,cy};
   const on=p.deck>0; deck.lo.visible=deck.hi.visible=on;
   WX.under=on?Math.min(1,Math.max(0,(hi-cy)/Math.max(1,p.thick)*1.3)):0;
-  if(Math.abs(WX.under-lastUnder)>0.04){ lastUnder=WX.under; FS.world.applySky(); }
+  // how deep in the reported murk (fog, mist, haze) the camera is: 1 below its top, fading out over the same height again above it
+  if(p.visM){ const top=p.fogTop||600, h=cy-ge; WX.low=Math.min(1,Math.max(0,1-(h-top)/top)); } else WX.low=0;
+  if(Math.abs(WX.under-lastUnder)>0.04||Math.abs(WX.low-lastLow)>0.04){ lastUnder=WX.under; lastLow=WX.low; FS.world.applySky(); }
   WX.inCloud=on?Math.min(1,Math.max(0,Math.min(cy-lo,hi-cy)/60)):0;
   // rain falls from the base down; lighter inside the cloud, none above it
   WX.rainHere=p.rain*(cy<lo?1:cy<hi?0.4*(1-(cy-lo)/p.thick):0);
@@ -140,13 +174,17 @@ WX.tick=function(camera,dt,view,ap){ if(!deck)return; const p=WX.p, lk=FS.world.
   if(on){ const night=Math.max(0,Math.min(1,(lk.sun-0.1)/0.7));
     for(const m of [deck.lo,deck.hi]){ const U=m.material.uniforms; U.cover.value=p.deck; U.cam.value.copy(camera.position);
       const o=FS.world.origin, M=2600*256; U.off.value.set((o.lon*111320*Math.cos(o.lat*Math.PI/180)+t*3)%M,(-o.lat*110950)%M);
-      U.haze.value.setRGB(...lk.fog); U.dark.value=p.storm; const sd=FS.world.sunDir; if(sd){ const h=Math.hypot(sd.x,sd.z)||1; U.sunXZ.value.set(sd.x/h,sd.z/h); } }
+      U.haze.value.setRGB(...lk.fog); U.dark.value=p.storm; U.fogK.value=p.visM?1.7/p.visM*WX.low:0; const sd=FS.world.sunDir; if(sd){ const h=Math.hypot(sd.x,sd.z)||1; U.sunXZ.value.set(sd.x/h,sd.z/h); } }
     const lw=0.25+0.75*night, cl=FS.world.lookRaw?FS.world.lookRaw.cloud:lk.cloud;
     deck.lo.material.uniforms.under.value.setRGB(...lk.cloud.map(v=>v*(0.78-0.32*p.grey)*lw+0.02));
     deck.hi.material.uniforms.topC.value.setRGB(...cl.map(v=>Math.min(1,v*(0.35+0.65*night)+0.03)));
     deck.lo.position.set(camera.position.x,lo,camera.position.z); deck.hi.position.set(camera.position.x,hi,camera.position.z);
     // seen from under the deck the top is hidden by the base, and the other way round
     deck.hi.visible=cy>lo; deck.lo.visible=cy<hi; }
+  // ground fog / mist / haze layer
+  fog.visible=!!p.visM;
+  if(p.visM){ const U=fog.material.uniforms; U.cam.value.copy(camera.position); U.gY.value=ge-30; U.topY.value=ge+(p.fogTop||600); U.k.value=1.7/p.visM;
+    U.col.value.setRGB(...lk.fog); fog.position.copy(camera.position); fog.scale.setScalar(Math.min(4000,camera.far*0.5)); }
   // lightning: a soft double flicker every 10-30 s, thunder a few seconds later
   WX.flash=0;
   if(p.storm&&WX.under>0.5){ nextFlash-=dt; if(nextFlash<=0){ nextFlash=10+Math.random()*20; const s=t; flashSeq=[[s,s+0.07,0.35],[s+0.16,s+0.24,0.22]]; if(Math.random()<0.5)flashSeq.push([s+0.38,s+0.44,0.15]);
