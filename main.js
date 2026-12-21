@@ -826,7 +826,7 @@ function liveWx(force){ const L=FS.lwx; if(!L||!L.on())return Promise.resolve();
     wxAll(); }); }
 function wxRender(box,inFlight){ if(!box||!FS.wx)return; const sel=opt.sky||'few';
   box.innerHTML='<div class="todp wxp">'+FS.wx.LIST.map(v=>`<button data-v="${v}" aria-pressed="${sel===v}"><i aria-hidden="true">${WXI[v]}</i><b>${FS.wx.NAME[v]}</b><small>${WXS[v]}</small></button>`).join('')+'</div>'+
-    `<button class="wxlive" data-v="live" aria-pressed="${sel==='live'}" title="Real weather right now, from the airports' METAR reports"><i aria-hidden="true">${WXI.live}</i><b>Live weather</b><small>Real METARs for your airports, right now</small></button>`;
+    `<button class="wxlive" data-v="live" aria-pressed="${sel==='live'}" title="Real weather right now, from the airports' METAR reports"><i aria-hidden="true">${WXI.live}</i><b>Live weather</b><small>Real METARs, right now</small></button>`;
   if(box._bound)return; box._bound=true;
   box.addEventListener('click',e=>{ const b=e.target.closest('button[data-v]'); if(!b)return; opt.sky=b.dataset.v; W.setWeather(opt.sky); todSave(); wxAll(); if(opt.sky==='live')liveWx(); else if(state==='menu'){ preview(); } try{summary();}catch(err){} try{fidsRender();}catch(err){} }); }
 function wxAll(){ wxRender($('wxSet'),false); wxRender($('wxMenu'),false); wxRender($('wxKid'),false); if($('todFly').classList.contains('open'))wxRender($('wxFlyBox'),true); }
