@@ -433,11 +433,12 @@ W.update=function(camera,dt,view){ W._dt=dt;
   // PAPI colours
   for(const k in airportGroups){ const g=airportGroups[k]; for(const p of g.userData.papi){ _v.copy(camera.position).sub(g.position).sub(p.pos); const h=_v.y; const horiz=Math.max(1,Math.hypot(_v.x,_v.z)); const ang=Math.atan2(h,horiz)/DEG; const ahead=_v.dot(p.dir)<0; for(const u of p.units){ const white=ang>u.angle; const col=white?0xffffff:0xff2a1a; u.mesh.material.color.set(col); u.sprite.material.color.set(col); u.sprite.visible=ahead&&horiz<15000; } } }
   // exterior visibility
-  const ext=view!=='cockpit'&&view!=='hud'; if(fg){ fg.visible=!W.kids; if(!W.kids){ FS.fgPlane.setExterior(fg,ext); FS.fgPlane.animate(fg,S.gearPos,S.eng[0]&&S.eng[0].n1,S.eng[1]&&S.eng[1].n1,dt); } if(mini&&!W.kids)mini.visible=false; } else A.getObjectByName('body').visible=ext; const DK=FS.fgDeck, deckOn=!!(DK&&fg&&!W.kids&&view==='cockpit');
+  // Explore flies a small copy outside, but from the cockpit it uses the same real flight deck as the other modes
+  const ext=view!=='cockpit'&&view!=='hud', kidsOut=W.kids&&view!=='cockpit'; if(fg){ fg.visible=!kidsOut; if(!kidsOut){ FS.fgPlane.setExterior(fg,ext); FS.fgPlane.animate(fg,S.gearPos,S.eng[0]&&S.eng[0].n1,S.eng[1]&&S.eng[1].n1,dt); } if(mini&&!kidsOut)mini.visible=false; } else A.getObjectByName('body').visible=ext; const DK=FS.fgDeck, deckOn=!!(DK&&fg&&view==='cockpit');
   if(DK&&DK.group){ if(DK.group.parent!==fg&&fg)fg.add(DK.group); DK.group.position.z=sim.AC.deckZ||0; DK.group.position.y=sim.AC.deckY||0; }
   if(deckOn&&!DK._p)DK.load().then(()=>DK.attach(fg)).catch(e=>console.warn('Flight deck model failed, keeping simple cockpit',e));
   if(DK)DK.setActive(deckOn&&DK.wired); if(DK&&DK.group)DK.group.visible=DK.active;
-  if(FS.cockpit&&FS.cockpit.root)FS.cockpit.root.visible=view==='cockpit'&&!(DK&&DK.active); if(DK)DK.update(); if(W.kids)kidsVisibility(ext);
+  if(FS.cockpit&&FS.cockpit.root)FS.cockpit.root.visible=view==='cockpit'&&!(DK&&DK.active); if(DK)DK.update(); if(kidsOut)kidsVisibility(ext);
 };
 function tintGround(gx,gz){
   const g=ground.geometry, p=g.attributes.position, c=g.attributes.color; const n1=(x,z)=>Math.sin(x*0.00011+1.3)*Math.cos(z*0.00013+0.4)+Math.sin(x*0.00031+z*0.00027)*0.5+Math.sin(x*0.0009-z*0.0007)*0.25;

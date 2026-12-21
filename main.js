@@ -299,14 +299,14 @@ canvasEl.addEventListener('pointerdown',e=>{
 });
 canvasEl.addEventListener('pointermove',e=>{
   if(drag&&drag.kind==='lever'){ const dy=e.clientY-drag.y; drag.y=e.clientY; if(Math.abs(dy)>0){drag.moved=true;drag.def.drag(dy);} showTip(e,drag.h); return; }
-  if(drag&&drag.kind==='look'){ const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX;drag.y=e.clientY; if(view==='cockpit'){head.yaw=clamp(head.yaw+dx*0.18*head.fov/60,-150,150);head.pitch=clamp(head.pitch-dy*0.18*head.fov/60,-70,75);} else {chase.yaw=chase.yaw-dx*0.3;chase.pitch=clamp(chase.pitch+dy*0.2,-10,80);} return; }
+  if(drag&&drag.kind==='look'){ const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX;drag.y=e.clientY; if(view==='cockpit'){head.yaw=clamp(head.yaw+dx*0.18*head.fov/60,-150,150);head.pitch=clamp(head.pitch-dy*0.18*head.fov/60,-70,75);} else { if(S.kidCam){ chase.yaw=S.kidCam.yaw0; chase.pitch=S.kidCam.pit0; chase.dist=S.kidCam.dist0; S.kidCam=null; } chase.yaw=chase.yaw-dx*0.3;chase.pitch=clamp(chase.pitch+dy*0.2,-10,80);} return; }
   const h=pickAt(e); if(h)showTip(e,h); else hideTip(); canvasEl.style.cursor=h?'pointer':(view==='cockpit'?'grab':'default');
 });
 canvasEl.addEventListener('pointerup',e=>{ if(drag&&drag.kind==='lever'&&!drag.moved&&drag.def.click)drag.def.click(e.button,drag.h.local); drag=null; });
 canvasEl.addEventListener('wheel',e=>{
   if(state!=='flight')return; e.preventDefault(); const d=e.deltaY<0?1:-1; const h=pickAt(e);
   if(h&&h.def.wheel){ h.def.wheel(d*(e.shiftKey?10:1)); FS.audio.click(); showTip(e,h); return; }
-  if(view==='cockpit')head.fov=clamp(head.fov-d*4,20,85); else chase.dist=clamp(chase.dist*(d>0?0.9:1.1),20,400);
+  if(view==='cockpit')head.fov=clamp(head.fov-d*4,20,85); else { if(S.kidCam){ chase.yaw=S.kidCam.yaw0; chase.pitch=S.kidCam.pit0; chase.dist=S.kidCam.dist0; S.kidCam=null; } chase.dist=clamp(chase.dist*(d>0?0.9:1.1),20,400); }
 },{passive:false});
 function showTip(e,h){ const t=$('tip'); const v=h.def.value?h.def.value():''; t.innerHTML='<b>'+esc(ctlName(h.def.name||''))+'</b>'+(v?'<span>'+esc(v)+'</span>':'')+(h.def.hint?'<i>'+esc(h.def.hint)+'</i>':'')+(opt.mode!=='study'&&FS.learn.explain(h.def.name)?'<p class="learn">'+esc(FS.learn.explain(h.def.name))+'</p>':''); FS.learn.lastHover=h.def.name||''; t.style.display='block'; const tw=t.offsetWidth, th=t.offsetHeight; let x=e.clientX+16, y=e.clientY+16;
   if(x+tw>innerWidth-8)x=e.clientX-16-tw; if(y+th>innerHeight-8)y=e.clientY-16-th;
@@ -668,8 +668,10 @@ function kidMapDone(){ $('kidMap').style.display='none'; if(opt.kidFree)opt.to=o
 let kidVoice=null; function pickKidVoice(){ try{ const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)); if(!vs.length)return null; const score=v=>{ const n=v.name; let s=0; if(/natural|neural|online|enhanced|premium/i.test(n))s+=40; if(/en-AU/i.test(v.lang))s+=12; else if(/en-GB/i.test(v.lang))s+=8; else if(/en-US/i.test(v.lang))s+=6; if(/natasha|catherine|karen|aria|jenny|libby|sonia|ava|samantha|serena|moira|tessa|female|zira|hazel|susan|google uk english female/i.test(n))s+=15; if(/google/i.test(n))s+=5; if(/novelty|whisper|bad news|bells|boing|bubbles|cellos|zarvox|trinoids|albert|fred|junior|ralph|robot|espeak/i.test(n))s-=100; return s; }; return vs.sort((a,b)=>score(b)-score(a))[0]; }catch(e){ return null; } }
 try{ if(window.speechSynthesis){ kidVoice=pickKidVoice(); speechSynthesis.onvoiceschanged=()=>{ kidVoice=pickKidVoice(); }; } }catch(e){}
 function kidSay(t,silent){ const el=$('kidSay'); if(el&&!silent){ el.textContent=t; el.style.display=t?'block':'none'; } if(!t)return; try{ if(!window.speechSynthesis)return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t.replace(/[^\w\s,.!?']/g,'')); if(kidVoice){u.voice=kidVoice;u.lang=kidVoice.lang;} u.rate=0.86; u.pitch=1.08; u.volume=0.9; speechSynthesis.speak(u); }catch(e){} }
-function kidShowGear(){ if(view!=='chase')return; S.kidCam={t:0,dur:10,yaw0:chase.yaw,pit0:chase.pitch,dist0:chase.dist}; }
-function kidCamTick(dt){ const c=S.kidCam; if(!c)return; c.t+=dt; const f=c.t<1?c.t:c.t>c.dur-1.2?Math.max(0,(c.dur-c.t)/1.2):1, e=f*f*(3-2*f); chase.yaw=c.yaw0+(55-c.yaw0)*e; chase.pitch=c.pit0+(-14-c.pit0)*e; chase.dist=c.dist0+((W.fgOn?18:48)-c.dist0)*e; if(c.t>=c.dur){ chase.yaw=c.yaw0; chase.pitch=c.pit0; chase.dist=c.dist0; S.kidCam=null; } }
+// a short look at the wheels from the side; never from below (that showed only sky) and the player can cut it short
+function kidShowGear(){ if(view!=='chase'||S.kidCam)return; S.kidCam={t:0,dur:4.5,yaw0:chase.yaw,pit0:chase.pitch,dist0:chase.dist}; }
+function kidCamEnd(){ const c=S.kidCam; if(c&&c.t<c.dur-0.8)c.t=Math.max(c.dur-0.8,c.dur-0.8*Math.min(1,c.t)); }
+function kidCamTick(dt){ const c=S.kidCam; if(!c)return; c.t+=dt; if(view!=='chase'){ chase.yaw=c.yaw0; chase.pitch=c.pit0; chase.dist=c.dist0; S.kidCam=null; return; } if(keys.ArrowLeft||keys.ArrowRight||keys.ArrowUp||keys.ArrowDown)kidCamEnd(); const f=c.t<0.8?c.t/0.8:c.t>c.dur-0.8?Math.max(0,(c.dur-c.t)/0.8):1, e=f*f*(3-2*f); chase.yaw=c.yaw0+(40-c.yaw0)*e; chase.pitch=c.pit0+(4-c.pit0)*e; chase.dist=c.dist0+((W.fgOn?22:55)-c.dist0)*e; if(c.t>=c.dur){ chase.yaw=c.yaw0; chase.pitch=c.pit0; chase.dist=c.dist0; S.kidCam=null; } }
 function kidGlow(ids){ ['kGo','kUp','kDown','kLeft','kRight','kLand','kWheels','kFlaps'].forEach(i=>$(i).classList.toggle('glow',ids.includes(i))); }
 function kidInit(explore){ LG.cells.clear(); LG.t=0; LG.req=-90; LG.hard=LG.under=-1e9; S.kid={ph:explore?'fly':S.onGround?'ready':'approach',alt:0,brake:false,did:{}}; document.body.classList.add('kidsfly'); setView('chase'); chase.dist=W.fgOn?26:70; chase.yaw=0; chase.pitch=10;
   if(explore){ S.kid.hello='You have control. Fly with the arrow keys. Follow the amber marker to the next sight.'; kidSay(S.kid.hello,true); $('kidSay').style.display='none'; $('kGo').style.display='none'; kidGlow([]); return; }
