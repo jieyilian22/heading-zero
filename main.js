@@ -4,6 +4,8 @@
 const sim=FS.sim, S=FS.S, W=FS.world, D=FS.disp; const {DEG,FT,KT,clamp,dist,brg,wrap180,wrap360}=sim;
 const $=id=>document.getElementById(id);
 const opt={mode:'casual',ac:'A320N',from:'YSSY',to:'YMML',depRwy:null,arrRwy:null,start:'runway',tod:'day',wx:'calm',sky:'few'}; FS.opt=opt;
+// longest of length and wingspan, metres
+const AC_SIZE={A320N:37.6,A220:38.7,A21N:44.5,A333:63.7,A359:66.8,A388:79.8,B738:39.5,B748:76.3,B77W:73.9,B789:62.8};
 let state='menu', view='cockpit', camera, cockpitRoot, head={yaw:0,pitch:-8,fov:62}, chase={yaw:0,pitch:12,dist:58}, flyby=null;
 try{ const sv=JSON.parse(localStorage.getItem('fd-opt')||'{}'); Object.assign(opt,sv); }catch(e){} opt.train=null; let trStage=null;
 const EXPERT_ON=/[?&]expert\b/.test(location.search); if(!EXPERT_ON&&opt.mode==='study')opt.mode='casual';
@@ -168,7 +170,13 @@ const PRESETS={1:{yaw:0,pitch:-7,fov:64},2:{yaw:40,pitch:-22,fov:34},3:{yaw:22,p
 const EYE=new THREE.Vector3(-0.53,0.20,0.08);
 function updateCamera(dt){
   const A=W.aircraft;
-  if(state==='menu'){ const t=performance.now()/1000*0.05; const p=A.position, sm=W.kids&&W.fgOn, wa=$('dep').classList.contains('live')&&document.body.classList.contains('dep'), r=sm?17:wa?44:48, hy=sm?2.2:wa?1.2:6; camera.position.set(p.x+Math.sin(t)*r,p.y+hy+Math.sin(t*0.7)*(sm?1:3),p.z+Math.cos(t)*r); camera.up.set(0,1,0); camera.lookAt(p.x,p.y+(sm?-1.4:1),p.z); camera.fov=50; camera.near=0.5; camera.updateProjectionMatrix(); return; }
+  if(state==='menu'){ const t=performance.now()/1000*0.05; const p=A.position, sm=W.kids&&W.fgOn, wa=$('dep').classList.contains('live')&&document.body.classList.contains('dep');
+    // the orbit was tuned for the A320 (about 38 m); bigger types orbit further out so the whole plane stays in frame
+    const k=W.fgOn?Math.max(1,0.8*(AC_SIZE[opt.ac]||38)/38):1, r=(sm?17:wa?44:48)*k, hy=(sm?2.2:wa?1.2:6)*k;
+    camera.position.set(p.x+Math.sin(t)*r,p.y+hy+Math.sin(t*0.7)*(sm?1:3)*k,p.z+Math.cos(t)*r); camera.up.set(0,1,0); camera.fov=50; camera.near=0.5; camera.updateProjectionMatrix();
+    // the briefing panel covers the left of the screen: aim a little left of the plane so it sits in the middle of the open part
+    const br=!wa&&innerWidth>820&&$('brief'), pw=br?Math.min(br.getBoundingClientRect().right,innerWidth*0.5):0, off=pw>0?r*Math.tan(Math.atan(Math.tan(25*Math.PI/180)*camera.aspect))*pw/innerWidth:0;
+    camera.lookAt(p.x-Math.cos(t)*off,p.y+(sm?-1.4:1)*k,p.z+Math.sin(t)*off); return; }
   if(view==='cockpit'||view==='hud'){ const hv=view==='hud';
     A.updateMatrixWorld(); const DK=FS.fgDeck, dk=!hv&&DK&&DK.active; const eye=dk?DK.eye.clone():EYE.clone(); (dk?DK.group:cockpitRoot).localToWorld(eye); camera.position.copy(eye);
     const q=new THREE.Quaternion().setFromEuler(hv?new THREE.Euler(0,0,0,'YXZ'):new THREE.Euler(head.pitch*DEG,-head.yaw*DEG,0,'YXZ')); camera.quaternion.copy(A.quaternion).multiply(q);

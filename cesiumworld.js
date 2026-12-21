@@ -40,7 +40,11 @@ function make(){
   const terrain=C.Terrain.fromWorldTerrain();
   terrain.readyEvent.addEventListener(tp=>{ CZ.tp=tp; tp.errorEvent.addEventListener(tileErr); sampleAll(); });
   terrain.errorEvent.addEventListener(e=>CZ.fail('terrain',e));
-  w=new C.CesiumWidget(div,{ baseLayer:false, terrain, useDefaultRenderLoop:false, creditContainer:credits, creditViewport:document.body, shadows:false, msaaSamples:1, scene3DOnly:true, requestRenderMode:false, showRenderLoopErrors:false });
+  w=new C.CesiumWidget(div,{ baseLayer:false, terrain, useDefaultRenderLoop:false, creditContainer:credits, creditViewport:document.body, shadows:false, msaaSamples:1, scene3DOnly:true, requestRenderMode:false, showRenderLoopErrors:false, useBrowserRecommendedResolution:false });
+  // draw at the screen's real sharpness on Retina screens. Whole steps only: at 1.5x the sky turns black.
+  // If the computer can't keep up (see CZ.render), it steps back to 1x. ?czpr= sets it for tests.
+  const dpr=window.devicePixelRatio||1; prWant=+((Q.match(/[?&]czpr=([\d.]+)/)||[])[1])||(dpr>=1.75?2:1); w.resolutionScale=prWant/dpr; slowT=0;
+  sharpTextures(w.scene.context);
   const sc=w.scene, gl=sc.globe;
   gl.depthTestAgainstTerrain=true; gl.maximumScreenSpaceError=2; gl.tileCacheSize=300; gl.enableLighting=true; gl.dynamicAtmosphereLighting=true; gl.showGroundAtmosphere=true;
   gl.baseColor=C.Color.fromCssColorString('#3d4a3c');
@@ -54,10 +58,15 @@ function make(){
   loadStars(); t0=performance.now(); lastT=0; lastLL=null; CZ.delta=null; installGround();
   if(googleWanted())useGoogle(); else useOsm();
 }
+// Cesium samples every texture with anisotropic filtering off, so ground seen at a shallow angle (runways, taxiways,
+// roads) turns to mush a short way from the camera. Raise it to 8x for every texture Cesium sets up.
+function sharpTextures(ctx){ try{ const gl=ctx&&ctx._gl, ext=ctx&&ctx._textureFilterAnisotropic; if(!gl||!ext||gl._hzAniso)return;
+  const P=ext.TEXTURE_MAX_ANISOTROPY_EXT||0x84FE, AN=Math.min(8,C.ContextLimits.maximumTextureFilterAnisotropy||1), set=gl.texParameteri.bind(gl);
+  if(AN<=1)return; gl._hzAniso=true; gl.texParameteri=(t,p,v)=>set(t,p,p===P&&v<AN?AN:v); }catch(e){ console.warn('anisotropic filtering off',e); } }
 // Star map (Tycho-2 catalogue, shipped with Cesium). Its stars are very faint once the map is scaled to the screen,
 // so the six faces are brightened first: the faint glow is cut and real stars are lifted, about what you see from
 // a city at night.
-let stars=null;
+let stars=null, prWant=1, slowT=0;
 function loadStars(){ const sc=w.scene, F={positiveX:'px',negativeX:'mx',positiveY:'py',negativeY:'my',positiveZ:'pz',negativeZ:'mz'}, src={}; let n=0;
   const lift=im=>{ try{ const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; const x=c.getContext('2d'); x.drawImage(im,0,0);
       const d=x.getImageData(0,0,c.width,c.height), p=d.data; for(let i=0;i<p.length;i+=4){ for(let k=0;k<3;k++){ const v=p[i+k]-12; p[i+k]=v<=0?0:Math.min(255,v*2.6); } }
@@ -418,6 +427,10 @@ CZ.render=function(camera,ac,S){ if(!CZ.on||!w||!S||!S.d)return;
   const fr=cam.frustum, asp=camera.aspect, vf=camera.fov*DEG; fr.aspectRatio=asp; fr.fov=asp>=1?2*Math.atan(Math.tan(vf/2)*asp):vf; fr.near=Math.max(0.3,camera.near); fr.far=5e8; // Cesium default: the star box and the Moon sit far out
   // how far Google's tiles are drawn before haze takes over: about half the distance to the horizon
   const hc=Math.max(20,cc.height-(CZ.delta||0)-(S.d.gElev||0)), far=Math.min(150000,Math.max(15000,0.5*Math.sqrt(2*6371000*hc)));
+  // sharp Retina drawing too slow (under ~22 frames a second for 6 s of flying): go back to 1x for the rest of the page
+  if(prWant>1){ slowT=dt>0.045?slowT+dt:Math.max(0,slowT-dt*0.5); if(slowT>6){ prWant=1; w.resolutionScale=1/(window.devicePixelRatio||1); console.info('Scenery drawn at 1x to keep the frame rate up'); } }
+  // Google's tiles in finer detail near the ground (runways, taxiways, streets), the default further up to save memory
+  if(g){ const sse=hc<400?6:hc>3000?16:6+10*(hc-400)/2600; if(Math.abs(g.maximumScreenSpaceError-sse)>0.5)g.maximumScreenSpaceError=sse; }
   if(gShader&&gLevel===2)gShader.setUniform('u_far',far); if(hidden)hidden.uniforms.nearD=far*0.92;
   shaderFrame(cam); cloudsTick(S); w.resize(); w.render(); };
 CZ.w=()=>w; CZ.stars=()=>({stars:!!stars,cube:!!(stars&&stars._panorama&&stars._panorama._cubeMap),same:!!(w&&w.scene.skyBox===stars)}); CZ.probe=globeH; CZ.gProbe=gHeight; CZ.google=()=>g;
