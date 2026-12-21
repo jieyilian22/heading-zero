@@ -235,7 +235,10 @@ function ewd(ctx,W,H,S){
   // memo / warnings
   line(ctx,8,370,W-8,370,C.w,2);
   const wl=S.warn.list; let y=392;
-  for(const w of wl){ txt(ctx,w.txt,12,y,w.lvl===3?C.r:C.a,17,'left',true); if(w.sub){txt(ctx,w.sub,12+(w.txt.length+1)*11,y,w.lvl===3?C.r:C.a,15);} y+=22; if(y>500)break; }
+  const tr=FS.train&&FS.train.ecam&&FS.train.ecam(); // training: ECAM procedure with its action lines
+  if(tr){ for(const [t,c,title,ul] of tr){ if(y>500)break; txt(ctx,t,12,y,C[c],title?18:16,'left',!!title); if(title&&ul){ ctx.font='bold 18px '+MONO; line(ctx,12,y+11,12+ctx.measureText(t).width,y+11,C[c],2); } y+=title?24:21; }
+    for(const w of wl){ if(w.tr||y>500)continue; txt(ctx,w.txt,12,y,w.lvl===3?C.r:C.a,17,'left',true); y+=22; } }
+  else for(const w of wl){ txt(ctx,w.txt,12,y,w.lvl===3?C.r:C.a,17,'left',true); if(w.sub){txt(ctx,w.sub,12+(w.txt.length+1)*11,y,w.lvl===3?C.r:C.a,15);} y+=22; if(y>500)break; }
   if(!wl.length||y<460){ const memo=memoLines(S); for(const m of memo){ if(y>500)break; txt(ctx,m[0],12,y,m[1],16); y+=21; } }
   // right memo column
   const rm=rightMemo(S); let ry=392; for(const m of rm){txt(ctx,m[0],W-12,ry,m[1],16,'right');ry+=21;}
@@ -263,7 +266,8 @@ function memoLines(S){
   return out;
 }
 function rightMemo(S){
-  const o=[]; if(S.ctl.pbrk)o.push(['PARK BRK',C.g]); if(S.apu.avail&&!S.apu.bleed)o.push(['APU AVAIL',C.g]); if(S.apu.avail&&S.apu.bleed)o.push(['APU BLEED',C.g]);
+  const o=[]; const tm=FS.train&&FS.train.memoR&&FS.train.memoR(); if(tm)for(const [t,c] of tm)o.push([t,C[c]]);
+  if(S.ctl.pbrk)o.push(['PARK BRK',C.g]); if(S.apu.avail&&!S.apu.bleed)o.push(['APU AVAIL',C.g]); if(S.apu.avail&&S.apu.bleed)o.push(['APU BLEED',C.g]);
   if(S.signs.belts)o.push(['SEAT BELTS',C.g]); if(S.lt.land[0]||S.lt.land[1])o.push(['LDG LT',C.g]); if(S.ctl.sb>0.05)o.push(['SPEED BRK',S.ctl.thr.some(x=>x>0.3)?C.a:C.g]);
   if(S.ctl.sbArm&&!S.gndSplr)o.push(['GND SPLRS ARMED',C.g]); if(S.ctl.abrk&&!(S.onGround&&S.fms.phase==='PREFLIGHT'))o.push(['AUTO BRK '+['','LO','MED','MAX'][S.ctl.abrk],C.g]);
   if(S.engMode==='IGN')o.push(['IGNITION',C.g]); if(S.elec.ext&&S.elec.extAvail&&S.onGround&&!S.eng.some(g=>g.state==='run'))o.push(['EXT PWR',C.g]);

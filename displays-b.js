@@ -198,6 +198,7 @@ function eicas(g,W,H,S){
 /* ================= lower MFD: secondary engine display ================= */
 function mfd(g,W,H,S){
   blank(g,W,H); const d=S.d; if(!d)return; const E=S.eng;
+  const ecl=FS.train&&FS.train.ecl&&FS.train.ecl(); if(ecl){ checklist(g,W,H,ecl); return; }
   txt(g,'ENG',W/2,18,C.w,18,'center',true); line(g,W/2-30,32,W/2+30,32,C.w,1.5);
   const rows=[['N2',e=>e.n2>0.5?e.n2.toFixed(1):'',e=>e.n2/110],['FF',e=>e.ff>0?(e.ff/1000).toFixed(1):'',e=>e.ff/9000],['OIL PRESS',e=>e.oil>1?String(Math.round(e.oil)):'',e=>e.oil/100],['OIL TEMP',e=>e.oil>1?String(Math.round(40+e.oil*0.9)):'',e=>(40+e.oil*0.9)/180],['VIB',e=>e.n2>20?(0.3+e.n2/400).toFixed(1):'',e=>(0.3+e.n2/400)/5]];
   rows.forEach(([lab,fv,fr],k)=>{ const y=80+k*80; txt(g,lab,W/2,y,C.c,16,'center');
@@ -206,5 +207,15 @@ function mfd(g,W,H,S){
   txt(g,'FF KGS/HR X 1000',W/2,H-18,C.c,13,'center');
 }
 
+/* electronic checklist (training): title, then each line with its check box; the current line is boxed in magenta */
+function checklist(g,W,H,c){
+  txt(g,'NON-NORMAL CHECKLIST',W/2,22,C.c,15,'center'); line(g,10,38,W-10,38,C.w,1.5);
+  txt(g,c.title,W/2,62,C.w,21,'center',true); let y=104;
+  for(const it of c.items){ if(y>H-30)break; const col=it.done?C.g:C.w;
+    box(g,14,y-9,18,18,col,1.8); if(it.done){ g.strokeStyle=C.g; g.lineWidth=3; g.beginPath(); g.moveTo(17,y); g.lineTo(22,y+6); g.lineTo(30,y-7); g.stroke(); }
+    const a=it.a.length>18?it.a.slice(0,18):it.a; txt(g,it.c.slice(0,24),40,y,col,15); txt(g,a,W-14,y+(it.c.length+a.length>30?17:0),col,15,'right');
+    const hh=it.c.length+a.length>30?38:28; if(it.cur){ g.strokeStyle=C.m; g.lineWidth=2.5; g.strokeRect(8,y-15,W-16,hh+(hh>30?6:0)); } y+=hh+6; }
+  const left=c.items.filter(x=>!x.done).length; txt(g,left?'':'CHECKLIST COMPLETE',W/2,H-20,C.c,16,'center',true);
+}
 FS.dispB={pfd,nd,eicas,mfd};
 })();

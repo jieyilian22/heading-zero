@@ -230,6 +230,7 @@ function systems(dt,d){
   let sbEff=S.ctl.sb; if(S.flap>=AC.confs.length-1.4||S.ap.aFloor)sbEff=0;
   if(S.gndSplr)sbEff=1;
   S.spoiler=approach(S.spoiler,(h.g>1500||h.b>1500||h.y>1500)?sbEff:S.spoiler,dt*1.5);
+  if(S.train&&FS.train)FS.train.sys(dt,d);
   // brake temps
   for(let i=0;i<4;i++)S.brakeT[i]=approach(S.brakeT[i],d.oat+10,dt*0.25);
 }
@@ -286,7 +287,9 @@ function autoflight(dt,d,V){
   { const togo=fms.to?dist(S.lat,S.lon,fms.to.lat,fms.to.lon)/1852:0; d.togo=togo; d.tdDist=(fms.phase==='CRUISE'||fms.phase==='CLIMB')?togo-((altFt-fms.to.elev)/1000*3+12):null; }
   if((fms.phase==='CRUISE'||fms.phase==='CLIMB')&&f.alt<altFt-1000&&ils&&ils.dist<220*1852)fms.phase='DESCENT';
   if((fms.phase==='DESCENT'||fms.phase==='CRUISE'||fms.phase==='CLIMB')&&ils&&ils.dist<18*1852&&altFt-fms.to.elev<8000)fms.phase='APPROACH';
-  if(!S.onGround&&S.ctl.thr.some(x=>x>0.98)&&(fms.phase==='APPROACH'||fms.phase==='DESCENT')&&S.flap>=1){fms.phase='GO AROUND';ap.vert='SRS';ap.lat='GA TRK';ap.trk=d.trk;S.events.push('goaround');}
+  // go-around: only when the levers are moved into TOGA (not every frame they stay there after the go-around)
+  const toga=S.ctl.thr.some(x=>x>0.98), togaNew=toga&&!S.last.toga; S.last.toga=toga;
+  if(!S.onGround&&togaNew&&(fms.phase==='APPROACH'||fms.phase==='DESCENT')&&S.flap>=1){fms.phase='GO AROUND';ap.vert='SRS';ap.lat='GA TRK';ap.trk=d.trk;S.events.push('goaround');if(S.train){f.appr=false;f.loc=false;}}
   if(fms.phase==='GO AROUND'&&altFt-(fms.to?fms.to.elev:0)>fms.acc&&ap.vert==='SRS'){ap.vert='OP CLB';fms.phase='APPROACH';}
   // --- speed target
   ap.spdTarget=f.spdMan?managedSpeed(d,V):f.spd;
@@ -433,6 +436,10 @@ function controlLaw(dt,d,V){
     if(ap.lat==='ROLL OUT'&&d.ils){ rCmd+=clamp(-d.ils.cross*0.15- (d.trk-S.fms.arrRwy.hdg)*0.0,-3,3); const he=wrap180(S.fms.arrRwy.hdg-A.hdg); rCmd+=he*0.5; }
   } else {
     rCmd=d.beta*1.8+ctl.rud*4;
+    // engine out: the live engine swings the nose towards the dead one. Autopilot (and the 777/787 thrust
+    // asymmetry compensation) trims it out; hand flying needs some rudder (Q / E)
+    const tm=AC.thrust*(S.mini?0.2:1); const asym=tm>0?((S.eng[1].thrustN||0)-(S.eng[0].thrustN||0))/tm:0;
+    const comp=engaged||AC.id==='B77W'||AC.id==='B789'?1:S.mode==='study'?0:0.6; rCmd-=asym*3*(1-comp);
   }
   // first-order rate response
   S.p=approach(S.p,pCmd,dt*30); S.qr=approach(S.qr,qCmd,dt*(S.onGround?6:12)); S.r=approach(S.r,rCmd,dt*20);
@@ -480,7 +487,7 @@ function step(dt){
   if(V>3){ const ld=_u.clone().addScaledVector(vhat,-_u.dot(vhat)).normalize(); F.addScaledVector(ld,q*Sw*CL); F.addScaledVector(vhat,-q*Sw*CD); F.addScaledVector(_r,-q*Sw*0.5*d.beta*DEG); }
   // thrust
   let T=0; const tl=Math.pow(atm.rho/1.225,0.75)*(1-0.35*d.mach+0.25*d.mach*d.mach);
-  S.fuelUsed=S.fuelUsed||[0,0]; S.eng.forEach((g,gi)=>{ const run=g.state==='run'; const th=run?AC.thrust*(S.mini?0.2:1)*tl*(0.035+0.965*g.spool):0; const thr=g.rev>0.5?-th*0.55:th; T+=thr; g.thrustN=thr;
+  S.fuelUsed=S.fuelUsed||[0,0]; S.eng.forEach((g,gi)=>{ const run=g.state==='run'; const th=run?AC.thrust*(S.mini?0.2:1)*tl*(0.035+0.965*g.spool)*(g.cap==null?1:g.cap):0; const thr=g.rev>0.5?-th*0.55:th; T+=thr; g.thrustN=thr;
     const sfc=0.030+0.028*d.mach; g.ff=run?Math.max(250,sfc*Math.abs(th)+180):(g.state==='start'?g.ff:0); S.fuel-=g.ff*dt/3600; S.fuelUsed[gi]+=g.ff*dt/3600; });
   S.fuel=Math.max(0,S.fuel);
   F.addScaledVector(_f,T);
@@ -572,6 +579,7 @@ function warnings(dt,d,V){
   if(S.fuel<1500)list.push({lvl:2,txt:'FUEL',sub:'LO LEVEL',aural:'sc'});
   if(S.brakeT.some(t=>t>300))list.push({lvl:2,txt:'BRAKES HOT',aural:'sc'});
   if(S.tailstruck)list.push({lvl:2,txt:'TAIL STRIKE'});
+  if(S.train&&FS.train)FS.train.warn(list,d);
   W.list=list;
   // GPWS (below 2500 RA)
   let g='';
@@ -595,7 +603,7 @@ function warnings(dt,d,V){
 
 /* ---------- Spawning ---------- */
 function setup(opt){
-  if(opt.ac)setAircraft(opt.ac); newState(); S.mode=opt.mode; S.mini=!!opt.mini; const f=S.fms;
+  if(opt.ac)setAircraft(opt.ac); newState(); S.train=null; S.thrLock=null; S.mode=opt.mode; S.mini=!!opt.mini; const f=S.fms;
   f.from=APT[opt.from]; f.to=APT[opt.to]; f.depRwy=f.from.ends.find(e=>e.id===opt.depRwy)||f.from.ends[0]; f.arrRwy=f.to.ends.find(e=>e.id===opt.arrRwy)||f.to.ends[0];
   const D=dist(f.from.lat,f.from.lon,f.to.lat,f.to.lon); S.routeDist=D;
   f.crzFL=D<300e3?Math.round(clamp(D/1852/10*3+100,120,390)/10)*10:(D<900e3?350:370); if(f.crzFL>390)f.crzFL=390;

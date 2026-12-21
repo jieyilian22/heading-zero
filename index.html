@@ -529,6 +529,30 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
 
 #kidTrip .why{margin:6px 0 8px;font-size:14px;line-height:1.45;color:#d9ffe0!important;text-shadow:0 0 4px rgba(69,255,110,.4)}#kidTrip small{display:block;opacity:.75;font-size:12px}#kidTrip>*{background:none!important;border:0!important;box-shadow:none!important}#kidTrip{padding:2px;background:#030805!important;border:3px solid #141619!important;border-radius:5px!important;box-shadow:inset 0 0 14px #000!important;color:#45ff6e!important;font-family:"Share Tech Mono",monospace!important;text-shadow:0 0 5px rgba(69,255,110,.6)}#kidTrip *{color:inherit!important;font-family:inherit!important}#brief .todBox button{background:#030805!important;border:2px solid #141619!important;color:#45ff6e!important;font-family:"Share Tech Mono",monospace!important}
 #brief .todBox button small{color:rgba(69,255,110,.6)!important}/* each time of day gets its own light colour */.todp button[data-v=dawn] i{color:#ff9e7a}.todp button[data-v=day] i{color:#ffd54a}.todp button[data-v=dusk] i{color:#ff7d3b}.todp button[data-v=night] i{color:#a9c8ff}.todp button[data-v=now] i{color:#e8edf2}.todp button i{filter:drop-shadow(0 0 4px currentColor)}#brief .todBox button[aria-pressed=true]{border-color:#f7941d!important;box-shadow:0 0 12px rgba(247,148,29,.45)!important}
+
+/* training: scenario picker and the in-flight checklist panel */
+#trainUI,.onlytrain{display:none}body.trainmenu #trainUI{display:block}body.trainmenu .onlytrain{display:block}body.trainmenu .notrain{display:none!important}body.trainmenu #brief #fly::before{content:"[START_DRILL]"}
+.seg.trs{grid-template-columns:1fr}
+#trainPanel{position:absolute;top:70px;left:10px;width:min(370px,44vw);max-height:calc(100vh - 330px);overflow:auto;display:none;pointer-events:auto;background:rgba(2,4,6,.9);border:1px solid #2b3238;border-radius:6px;padding:9px 10px 8px;font:14px/1.35 "B612 Mono","Share Tech Mono",monospace;color:#e8eef2;z-index:4}
+#trainPanel .hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
+#trainPanel .ttl{color:#ff3b30;font-size:16px;letter-spacing:.04em;text-decoration:underline;text-underline-offset:3px}#trainPanel .ttl.am{color:#ffaa1c}#trainPanel .ttl.wh{color:#f4f4f4;text-decoration:none}
+#trainPanel.boe .ttl{text-decoration:none}
+#trainPanel .clk{color:#8b949b;font-size:12px}
+#trainPanel .gate{color:#ffaa1c;font-size:12.5px;margin:2px 0 6px;padding:4px 6px;border-left:2px solid #ffaa1c;background:rgba(255,170,28,.07)}
+#trainPanel .ok{color:#35f04d;font-size:13px;margin-bottom:4px}
+#trainPanel .lns{display:flex;flex-direction:column;gap:2px}
+#trainPanel .ln{display:flex;align-items:baseline;gap:4px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:3px;padding:3px 5px;color:#2ed6ff;font:inherit;font-size:13.5px;cursor:pointer;min-height:0}
+#trainPanel .ln .c{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}#trainPanel .ln .dd{flex:1;border-bottom:2px dotted currentColor;opacity:.5;transform:translateY(-4px);min-width:10px}
+#trainPanel .ln .a{white-space:nowrap}#trainPanel .ln i{font-style:normal;color:#35f04d;font-size:11.5px;min-width:46px;text-align:right}
+#trainPanel .ln.done{color:#5f6b72}#trainPanel .ln.done .a{text-decoration:line-through}
+#trainPanel .ln.cur{border-color:#2ed6ff;background:rgba(46,214,255,.08)}#trainPanel.boe .ln.cur{border-color:#ff4dff;background:rgba(255,77,255,.07)}
+#trainPanel .ln.opt:not(.done){opacity:.85}
+#trainPanel.boe .ln{color:#f4f6f8}#trainPanel.boe .ln.done{color:#3df05a}#trainPanel.boe .ln.done .a{text-decoration:none}
+#trainPanel .why{margin-top:7px;font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#c9d3da}
+#trainPanel .ft{margin-top:7px;color:#8b949b;font-size:11.5px}#trainPanel kbd{border:1px solid #59636b;border-radius:3px;padding:0 4px;color:#e8eef2;font:inherit}
+body.training #lmFact{top:auto;bottom:240px}body.trdrill #helper{display:none!important}
+.card.trDeb p.trg{color:#35f04d;font-size:14px;line-height:1.5}.card.trDeb p.trb{color:#ffaa1c;font-size:14px;line-height:1.5}.card.trDeb details{margin-top:8px;color:var(--dim)}.card.trDeb summary{cursor:pointer}
+@media(max-width:820px){#trainPanel{width:min(330px,70vw);max-height:42vh;top:64px}}
 </style>
 </head>
 <body>
@@ -593,12 +617,13 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
       <button class="kbig kgo" id="kidFly">[TAKE_OFF]</button>
     </div>
     <div class="normalUI">
+    <div id="trainUI"><h2>Scenario</h2><div class="seg trs" id="trList"></div></div>
     <h2>Aircraft</h2>
     <div class="acs" id="acList"></div>
-    <h2>Route</h2>
-    <button id="mapBtn">Choose on the map</button>
+    <h2 class="notrain">Route</h2><h2 class="onlytrain">Airport</h2>
+    <button id="mapBtn" class="notrain">Choose on the map</button>
     <div class="row"><div><label for="from">From</label><select id="from"></select></div><div class="adv"><label for="depRwy">Runway</label><select id="depRwy"></select></div></div>
-    <div class="row"><div><label for="to">To</label><select id="to"></select></div><div class="adv"><label for="arrRwy">Runway</label><select id="arrRwy"></select></div></div>
+    <div class="row notrain"><div><label for="to">To</label><select id="to"></select></div><div class="adv"><label for="arrRwy">Runway</label><select id="arrRwy"></select></div></div>
     <h2>Time of day</h2>
     <div class="todBox" id="todMenu"></div>
     <h2>Weather</h2>
@@ -611,7 +636,7 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
     </div>
     <div class="flyDock"><div class="memo" id="summary" aria-live="polite"></div>
     <button id="fly">Fly</button></div>
-    <button id="tutBtn" class="sec">New to flying? Fly your first flight with help</button>
+    <button id="tutBtn" class="sec notrain">New to flying? Fly your first flight with help</button>
     </div>
     <p class="note" id="sceneryRow"><label for="scenery">Scenery</label> <select id="scenery"><option value="real">Real world: photoreal 3D cities (Google)</option><option value="osm">Real world: satellite imagery and simple 3D buildings</option><option value="classic">Classic: lighter, for older computers</option></select></p>
     <p class="note normalUI">Desktop with keyboard and mouse recommended. Gamepads work too. Press <span class="kbd">H</span> in flight for all controls, <span class="kbd">L</span> toggles landmark labels.</p>
@@ -633,6 +658,7 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
   <div id="ctlHL" title="Click to press"><span></span></div><div id="ctlHLa"><i>➜</i><span></span></div>
   <div id="minis"><canvas id="mPFD" width="400" height="400"></canvas><canvas id="mND" width="400" height="400"></canvas><canvas id="mEWD" width="400" height="400"></canvas></div>
   <div id="flow"></div>
+  <div id="trainPanel" aria-live="polite"></div>
   <div id="dials"></div>
 </div>
 <div id="tip"></div>
@@ -675,15 +701,15 @@ body.kidsfly .lm{font:13px "Share Tech Mono",monospace;letter-spacing:.06em;text
 <script src="cesium/Cesium.js?v=20261219b"></script>
 <script src="airports.js?v=20261219b"></script><script src="tod.js?v=20261219b"></script>
 <script src="terrain.js?v=20261219b"></script>
-<script src="sim.js?v=20261219b"></script>
-<script src="displays.js?v=20261219b"></script>
-<script src="displays-b.js?v=20261219b"></script>
+<script src="sim.js?v=20261221tr"></script>
+<script src="displays.js?v=20261221tr"></script>
+<script src="displays-b.js?v=20261221tr"></script>
 <script src="mcdu.js?v=20261219b"></script>
 <script src="cockpit.js?v=20261219b"></script>
 <script src="landmarks.js?v=20261219b"></script><script src="suburb.js?v=20261219b"></script>
 <script src="fgplane.js?v=20261219c"></script><script src="fgdeck.js?v=20261219b"></script>
 <script src="weather.js?v=20261221lw"></script><script src="livewx.js?v=20261221lw"></script><script src="cesiumworld.js?v=20261221lw"></script><script src="world.js?v=20261221lw"></script><script src="gauges.js?v=20261219b"></script>
 <script src="learn.js?v=20261219b"></script>
-<script src="atc.js?v=20261219atc"></script><script src="nav.js?v=20261219b"></script><script src="main.js?v=20261221lx"></script>
+<script src="atc.js?v=20261221tr"></script><script src="train.js?v=20261221tr"></script><script src="nav.js?v=20261219b"></script><script src="main.js?v=20261221tr2"></script>
 </body>
 </html>
