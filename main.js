@@ -1248,7 +1248,8 @@ function boot(){
   FS.train&&FS.train.bind({setThr,engageAP,toast,report:trReport,focus:()=>canvasEl.focus&&canvasEl.focus(),again:()=>{ trStage=null; startFlightNow(); },final:()=>{ trStage='return'; startFlightNow(); },toMenu});
   buildMenu(); preview();
   cockpitRoot=FS.cockpit.build(); W.aircraft.add(cockpitRoot); cockpitRoot.position.set(0,1.0,-14.8);
-  kidBind(); flyPadBind(); $('tutBtn').onclick=()=>TUT.startLesson(0); depBind(); rmBind(); const skip=/[?&]notitle\b/.test(location.search); FS.load.done(skip?depShow:titleShow,skip);
+  FS.load.done();
+  kidBind(); flyPadBind(); $('tutBtn').onclick=()=>TUT.startLesson(0); depBind(); rmBind(); if(/[?&]notitle\b/.test(location.search))depShow(); else titleShow();
   requestAnimationFrame(frame);
 }
 FS.dbg={opt,liveWx,summary,rwyMan,startFlight,setView,fillRwys,simpleUI,TUT,kidLand,kidGo,LG,get state(){return state;},get view(){return view;},chase,get head(){return head;}};
