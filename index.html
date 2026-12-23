@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Heading Zero</title>
 <meta name="claude:search" content="A browser airliner flight simulator preview: fly an A320neo between about 120 real airports with a clickable 3D flight deck, working PFD, ND, ECAM and MCDU, autopilot and autoland. Choose kids or casual modes (expert coming soon), cold and dark or ready-to-go starts, time of day and wind. Similar to desktop flight sims, in a dark glass-cockpit style.">
+<link rel="preload" href="fonts/michroma.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&family=Exo+2:ital,wght@1,900&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -34,7 +35,17 @@ body>.cesium-credit-lightbox-overlay{position:fixed!important;z-index:40!importa
 body.dials #czCredits{bottom:4px}
 .mono{font-family:"B612 Mono",monospace}
 button,select,input{font:inherit;color:inherit}
-#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:50;font-size:18px;color:var(--dim)}
+/* ---------- loading screen ---------- */
+#loading{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 24px;transition:opacity .4s ease-in}
+#loading.out{opacity:0;pointer-events:none}
+#loading .ldlogo{display:flex;align-items:center;gap:clamp(10px,1.4vw,20px);font:400 clamp(20px,3vw,42px)/1 "Michroma","B612",sans-serif;color:#fff}
+#loading .ldlogo svg{width:1.05em;height:1.14em;fill:#fff;flex:none}
+#loading .ldbar{width:min(300px,62vw);height:2px;margin-top:clamp(30px,5vh,44px);background:#262626;overflow:hidden}
+#loading .ldbar i{display:block;height:100%;background:#fff;transform:scaleX(0);transform-origin:left}
+#ldTxt{min-height:24px;margin-top:22px;text-align:center;font:15px/1.5 "B612",system-ui,sans-serif;color:#a3a3a3}
+#loading.bad .ldbar{display:none}#loading.bad #ldTxt{color:#fff}
+#loading button{margin-top:20px;padding:12px 26px;border:0;border-radius:6px;background:#fff;color:#000;font:700 15px/1 "B612",system-ui,sans-serif;cursor:pointer}
+#loading button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 /* ---------- quick-reference cards (keyboard): airline QRC style, big keycaps ---------- */
 #reportCard.qrcCard{position:relative;width:min(900px,96vw);padding:34px 16px 16px;border:0;border-radius:16px;color:#1b2433;transform:rotate(-.6deg);animation:qrcin .45s cubic-bezier(.2,.9,.3,1.1) both;
  background:repeating-linear-gradient(90deg,rgba(255,255,255,.03) 0 1px,transparent 1px 4px),linear-gradient(150deg,#5b4a3a,#3b2f25 40%,#4a3c30 70%,#2f251d);box-shadow:0 40px 80px rgba(0,0,0,.7),0 10px 22px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -2px 0 rgba(0,0,0,.4)}
@@ -556,7 +567,31 @@ body.training #lmFact{top:auto;bottom:240px}body.trdrill #helper{display:none!im
 </style>
 </head>
 <body>
-<div id="loading">Loading Heading Zero…</div>
+<div id="loading" role="progressbar" aria-label="Loading Heading Zero" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div class="ldlogo" aria-hidden="true"><span>HEADING</span><svg viewBox="0 0 48 52"><path d="M24 0c2 2 3 6 3 10v9l20 13v5l-20-6v11l6 5v4l-9-2-9 2v-4l6-5V31L1 37v-5l20-13v-9c0-4 1-8 3-10z"/></svg><span>ZERO</span></div>
+  <div class="ldbar" aria-hidden="true"><i id="ldBar"></i></div>
+  <div id="ldTxt" role="status"></div>
+</div>
+<script>
+/* Loading screen: the line follows the real script loads. FS.load.done() fades it out, FS.load.fail(msg) replaces it with a message. */
+window.FS={};
+(function(){
+const el=document.getElementById('loading'), bar=document.getElementById('ldBar'), txt=document.getElementById('ldTxt');
+const STEPS=[['three.min',.12],['Cesium.js',.7],['cockpit.js',.8],['world.js',.9],['main.js',.95]];
+let over=false, creep=0;
+// jump to what has loaded, then creep towards the next step while that file downloads
+function go(from,to){ el.setAttribute('aria-valuenow',Math.round(from*100)); bar.style.transition='transform .25s ease-out'; bar.style.transform=`scaleX(${from})`;
+  clearTimeout(creep); creep=setTimeout(()=>{ if(!over){ bar.style.transition='transform 8s cubic-bezier(.1,.7,.3,1)'; bar.style.transform=`scaleX(${from+(to-from)*.85})`; } },250); }
+const onLoad=e=>{ const s=e.target; if(!s||s.tagName!=='SCRIPT')return; const i=STEPS.findIndex(x=>s.src.includes('/'+x[0])); if(i>=0)go(STEPS[i][1],STEPS[i+1]?STEPS[i+1][1]:1); };
+// Cesium is optional (the game falls back to its classic scenery), so only the other files stop the load
+const onErr=e=>{ const s=e.target; if(s&&s.tagName==='SCRIPT'&&!/cesium/i.test(s.src))fail('Part of the game didn\u2019t download. Check your connection, then reload.'); };
+document.addEventListener('load',onLoad,true); document.addEventListener('error',onErr,true); go(.02,STEPS[0][1]);
+const slow=setTimeout(()=>{ txt.textContent='Still loading. The first visit takes the longest.'; },9000);
+function stop(){ over=true; clearTimeout(slow); document.removeEventListener('load',onLoad,true); document.removeEventListener('error',onErr,true); }
+function fail(msg){ if(over)return; stop(); el.removeAttribute('role'); el.classList.add('bad'); txt.textContent=msg; const b=document.createElement('button'); b.textContent='Reload'; b.onclick=()=>location.reload(); el.append(b); b.focus(); }
+FS.load={fail,done(){ if(over)return; stop(); bar.style.transition='transform .15s ease-out'; bar.style.transform='none'; el.classList.add('out'); setTimeout(()=>el.remove(),450); }};
+})();
+</script>
 <div id="cz"></div><div id="czCredits"></div>
 <canvas id="gl"></canvas>
 <div id="title" role="button" tabindex="0" aria-label="Heading Zero. Press Enter to continue">
@@ -693,7 +728,6 @@ body.training #lmFact{top:auto;bottom:240px}body.trdrill #helper{display:none!im
   </div>
   <div class="btns"><button class="pri" onclick="document.getElementById('help').style.display='none'">Close</button></div>
 </div></div>
-<script>window.FS={};</script>
 <script src="lib/three.min.js?v=20261219b"></script>
 <script src="title3d.js?v=20261219b"></script>
 <link rel="stylesheet" href="cesium/Widgets/widgets.css">
@@ -710,6 +744,6 @@ body.training #lmFact{top:auto;bottom:240px}body.trdrill #helper{display:none!im
 <script src="fgplane.js?v=20261221sh"></script><script src="fgdeck.js?v=20261223dk"></script>
 <script src="weather.js?v=20261221lw"></script><script src="livewx.js?v=20261221lw"></script><script src="cesiumworld.js?v=20261221sh"></script><script src="world.js?v=20261223dk"></script><script src="gauges.js?v=20261219b"></script>
 <script src="learn.js?v=20261219b"></script>
-<script src="atc.js?v=20261221tr"></script><script src="train.js?v=20261221tr"></script><script src="nav.js?v=20261219b"></script><script src="main.js?v=20261223dk"></script>
+<script src="atc.js?v=20261221tr"></script><script src="train.js?v=20261221tr"></script><script src="nav.js?v=20261219b"></script><script src="main.js?v=20261223le"></script>
 </body>
 </html>
