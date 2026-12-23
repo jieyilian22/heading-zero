@@ -1242,16 +1242,15 @@ function rmBind(){ const vp=$('rmVp'); let drag=null, moved=0;
 
 /* ---------------- boot ---------------- */
 function boot(){
-  if(!window.THREE){ $('loading').textContent='Could not load the 3D library. Check your connection and reload.'; return; }
+  if(!window.THREE){ FS.load.fail('The 3D library didn\u2019t download. Check your connection, then reload.'); return; }
   FS.terrain.initP=FS.terrain.init(); FS.terrain.initP.then(()=>{ if(state==='menu')preview(); });
   W.init(canvasEl); FS.nav&&FS.nav.init(); FS.gauges&&FS.gauges.init(); camera=new THREE.PerspectiveCamera(60,window.innerWidth/window.innerHeight,0.02,600000); FS.camera=camera; $('ctlHL')&&$('ctlHL').addEventListener('click',hlClick);
   FS.train&&FS.train.bind({setThr,engageAP,toast,report:trReport,focus:()=>canvasEl.focus&&canvasEl.focus(),again:()=>{ trStage=null; startFlightNow(); },final:()=>{ trStage='return'; startFlightNow(); },toMenu});
   buildMenu(); preview();
   cockpitRoot=FS.cockpit.build(); W.aircraft.add(cockpitRoot); cockpitRoot.position.set(0,1.0,-14.8);
-  $('loading').style.display='none';
-  kidBind(); flyPadBind(); $('tutBtn').onclick=()=>TUT.startLesson(0); depBind(); rmBind(); if(/[?&]notitle\b/.test(location.search))depShow(); else titleShow();
+  kidBind(); flyPadBind(); $('tutBtn').onclick=()=>TUT.startLesson(0); depBind(); rmBind(); const skip=/[?&]notitle\b/.test(location.search); FS.load.done(skip?depShow:titleShow,skip);
   requestAnimationFrame(frame);
 }
 FS.dbg={opt,liveWx,summary,rwyMan,startFlight,setView,fillRwys,simpleUI,TUT,kidLand,kidGo,LG,get state(){return state;},get view(){return view;},chase,get head(){return head;}};
-(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(boot,boot);
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(boot,boot).catch(e=>{ FS.load.fail('The game couldn\u2019t start its 3D graphics. Reload, or try another browser.'); throw e; });
 })();
