@@ -86,7 +86,7 @@ function pilotVoice(){ if(!V.list.length)return null; const c=V.list.map(v=>[v,r
 let A={on:false};
 const Q=[]; let cur=null, gapT=0, lastLineT=0, mode='voice';
 function reset(){ Q.length=0; if(cur){ cur.dead=true; cur=null; } try{ if(V.ok)speechSynthesis.cancel(); }catch(e){} FS.audio&&FS.audio.radio&&FS.audio.radio(false,true); }
-function start(o){ reset(); mode=o.atc||'voice'; A={on:mode!=='off'&&o.mode!=='kids',start:o.start,t0:performance.now(),done:{},log:[]};
+function start(o){ reset(); mode=o.atc||'voice'; A={on:mode!=='off'&&o.mode!=='kids',start:o.start,t0:performance.now(),done:{},log:[],drill:o.train||null};
   const el=document.getElementById('radio'); if(el){ el.innerHTML=''; el.classList.remove('on'); }
   if(!A.on)return; const f=S.fms;
   A.dep=f.from; A.arr=f.to; A.us=NA.has(A.arr.cc)||NA.has(A.dep.cc);
@@ -112,6 +112,8 @@ function handoff(from,to,greet){ const cs=A.cs;
 
 /* ---------- the flight ---------- */
 function plan(now){ const f=S.fms, d=S.d, D=A.done, cs=A.cs; if(!d||!f.from)return;
+  if(A.train==='mayday'||A.train==='rto'||A.train==='ga'&&!A.done.ga)return;
+  if((A.drill==='fire'||A.drill==='rto')&&S.airborneOnce)return; // drill flights stay with the tower after takeoff
   const once=k=>D[k]?false:(D[k]=true);
   const t=(now-A.t0)/1000, quiet=!cur&&!Q.length;
   const fromNm=dist(S.lat,S.lon,A.dep.lat,A.dep.lon)/1852, toNm=dist(S.lat,S.lon,A.arr.lat,A.arr.lon)/1852;
@@ -122,9 +124,9 @@ function plan(now){ const f=S.fms, d=S.d, D=A.done, cs=A.cs; if(!d||!f.from)retu
   /* departure */
   if((A.start==='runway'||A.start==='cold')&&!S.airborneOnce){
     if(t>1.2&&once('clr')){ const del=station(A.dep,'del'); A.st=del; Q.push({who:'tune',st:del});
-      crew(del,()=>[P(del.name,del.say),', ',cs,', request clearance to ',cityOf(A.arr),'.']);
-      atc(del,()=>[cs,', ',P(del.name,del.say),', cleared to ',cityOf(A.arr),' via flight planned route, runway ',rD,', climb to ',altWords(A.clrAlt,A.dep.cc),', squawk ',A.sq,'.']);
-      crew(del,()=>['Cleared to ',cityOf(A.arr),', runway ',rD,', climb to ',altWords(A.clrAlt,A.dep.cc),', squawk ',A.sq,', ',cs,'.']); }
+      crew(del,()=>[P(del.name,del.say),', ',cs,A.dep===A.arr?', request clearance for a local training flight.':', request clearance to '+cityOf(A.arr)+'.']);
+      atc(del,()=>[cs,', ',P(del.name,del.say),A.dep===A.arr?', cleared for a local flight':', cleared to '+cityOf(A.arr)+' via flight planned route',', runway ',rD,', climb to ',altWords(A.clrAlt,A.dep.cc),', squawk ',A.sq,'.']);
+      crew(del,()=>[A.dep===A.arr?'Cleared local flight':'Cleared to '+cityOf(A.arr),', runway ',rD,', climb to ',altWords(A.clrAlt,A.dep.cc),', squawk ',A.sq,', ',cs,'.']); }
     const rolling=f.phase==='TAKEOFF'||d.gs>30, eng=S.eng.every(g=>g.state==='run');
     if(D.clr&&!D.tko&&((quiet&&!S.paused&&eng&&(A.start==='runway'||!S.ctl.pbrk))||rolling)&&once('tko')){ const twr=station(A.dep,'twr');
       if(!rolling){ Q.push({who:'tune',st:twr}); crew(twr,()=>[P(twr.name,twr.say),', ',cs,', ready for departure, runway ',rD,'.']); }
@@ -177,7 +179,24 @@ function plan(now){ const f=S.fms, d=S.d, D=A.done, cs=A.cs; if(!d||!f.from)retu
     crew(gndA,()=>[P(gndA.name,gndA.say),', ',cs,', runway ',rA,', vacating.']);
     atc(gndA,()=>[cs,', ',P(gndA.name,gndA.say),', welcome to ',cityOf(A.arr),', taxi to the gate.']); crew(gndA,()=>['Taxi to the gate, ',cs,'.']); }
 }
+/* Training drills: the tower calls the go-around; the crew calls MAYDAY after an engine fire, or reports a rejected takeoff */
+function train(kind,side){ if(!A.on)return; const cs=A.cs; A.train=kind;
+  const twrD=station(A.dep,'twr'), twrA=station(A.arr,'twr'), st=A.st||(S.airborneOnce?twrA:twrD); Q.length=0; if(cur)duck();
+  if(kind==='ga'){ if(A.st!==twrA)Q.push({who:'tune',st:twrA});
+    atc(twrA,()=>[cs,', go around, I say again, go around, aircraft on the runway.']); A.done.trga=true; }
+  else if(kind==='mayday'){ Q.push({who:'tune',st});
+    crew(st,()=>['Mayday, mayday, mayday, ',cs,', engine ',side==='L'?'left':side==='R'?'right':side==='1'?'one':'two',' fire, ',vsWord(),' ',altWords(Math.round(altNow()/100)*100),', request vectors to return.']);
+    atc(st,()=>[cs,', roger mayday, fly runway heading, climb to ',altWords(A.desAlt,A.dep.cc),', you are number one, emergency services are standing by.']);
+    crew(st,()=>['Runway heading, ',altWords(A.desAlt,A.dep.cc),', ',cs,'.']); }
+  else if(kind==='rto'){ Q.push({who:'tune',st:twrD});
+    crew(twrD,()=>[cs,', stopping on the runway, engine failure.']);
+    atc(twrD,()=>[cs,', roger, hold position. Emergency services are on their way.']); }
+}
 function event(e){ if(!A.on)return; const cs=A.cs;
+  if(A.train==='mayday'||A.train==='rto')return;
+  if(e==='goaround'&&A.arr&&A.done.trga){ A.done.ga=true; A.done.cl=false; A.done.twr=true; A.done.app=true; A.done.ils=true; Q.length=0;
+    const twrA=station(A.arr,'twr'); crew(twrA,()=>['Going around, ',cs,'.']); atc(twrA,()=>[cs,', fly runway heading, climb to ',altWords(A.desAlt,A.arr.cc),'.']);
+    crew(twrA,()=>['Runway heading, climb to ',altWords(A.desAlt,A.arr.cc),', ',cs,'.']); return; }
   if(e==='goaround'&&A.arr){ const twrA=station(A.arr,'twr'); A.done.ga=true; A.done.cl=false; Q.length=0; if(A.st!==twrA&&(!A.st||A.st.name!==twrA.name))Q.push({who:'tune',st:twrA});
     crew(twrA,()=>[cs,', going around.']);
     atc(twrA,()=>[cs,', roger, fly runway heading, climb to ',altWords(A.desAlt,A.arr.cc),'.']);
@@ -205,5 +224,5 @@ function tick(now,state){ if(!A.on){ return; } if(state==='flight')plan(now); ne
 /* Cockpit callouts and warnings take priority over the radio: cut the current line short. */
 function duck(){ if(cur&&mode==='voice'&&V.ok){ const l=cur; try{ speechSynthesis.cancel(); }catch(e){} l.done&&l.done(); } }
 
-FS.atc={start,tick,event,stop:reset,duck,station,centre,get A(){return A;},get Q(){return Q;}};
+FS.atc={start,tick,event,train,stop:reset,duck,station,centre,get A(){return A;},get Q(){return Q;}};
 })();

@@ -8,7 +8,7 @@ function texLoad(f,base){ return new Promise(res=>{ new THREE.TextureLoader().lo
 async function gunzip(r){ const b=await r.arrayBuffer(), u=new Uint8Array(b,0,2); if(u[0]!==0x1f||u[1]!==0x8b)return b; if(typeof DecompressionStream==='undefined')throw new Error('no DecompressionStream'); return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }
 // one geometry file per type; OFF aligns it with the flight model: main wheels under the reference point, wheel bottoms at y = -gearH
 // (the A321neo is the A320 with its fuselage plugs added; the 777-300ER is the FlightGear 777 by Franck VMD, GPL-2.0, white livery)
-const TYPES={A320N:{geo:'a320',gz:true,off:[0,0.89,2.48]},A220:{geo:'a220',base:'models/fg-a220/',gz:true,off:[0,2.84,0.55]},A21N:{geo:'a321',gz:true,off:[0,0.89,2.48]},B77W:{geo:'b77w',base:'models/fg-b777/',gz:true,off:[0,0.74,-7.0]},B789:{geo:'b789',base:'models/fg-b787/',gz:true,off:[0,-0.04,-2.13]},A333:{geo:'a333',base:'models/fg-a330/',gz:true,off:[0,0.16,-5.83]},B738:{geo:'b738',base:'models/fg-b738/',gz:true,off:[0,0.07,-0.29]},B748:{geo:'b748',base:'models/fg-b748/',gz:true,off:[0,0.06,-3.8]},A359:{geo:'a350',base:'models/fg-a350/',gz:true,off:[0,-0.5,-33.46]},A388:{geo:'a380',base:'models/fg-a380/',gz:true,off:[0,-6.16,-42.0]}};
+const TYPES={A320N:{geo:'a320',gz:true,off:[0,0.89,2.48]},A220:{geo:'a220',base:'models/fg-a220/',gz:true,off:[0,2.84,0.55]},A21N:{geo:'a321',gz:true,off:[0,0.89,2.48]},B77W:{geo:'b77w',base:'models/fg-b777/',gz:true,off:[0,0.74,-7.0],glassOut:0.025},B789:{geo:'b789',base:'models/fg-b787/',gz:true,off:[0,-0.04,-2.13]},A333:{geo:'a333',base:'models/fg-a330/',gz:true,off:[0,0.16,-5.83]},B738:{geo:'b738',base:'models/fg-b738/',gz:true,off:[0,0.07,-0.29]},B748:{geo:'b748',base:'models/fg-b748/',gz:true,off:[0,0.06,-3.8]},A359:{geo:'a350',base:'models/fg-a350/',gz:true,off:[0,-0.5,-33.46]},A388:{geo:'a380',base:'models/fg-a380/',gz:true,off:[0,-6.16,-42.0]}};
 const loads={}; const texP={};
 P.load=function(id){ id=TYPES[id]?id:'A320N'; return loads[id]||(loads[id]=loadGeo(TYPES[id]).then(r=>{ r.userData.ac=id; return r; })); };
 function texsFor(T){ const b=T.base||BASE; if(!texP[b])texP[b]=(async()=>{ const map=T.base?await fetch(b+'tex.json').then(r=>r.json()):TEX; const t={}; await Promise.all(Object.entries(map).map(async([k,f])=>{ t[k]=await texLoad(f,b); })); return t; })(); return texP[b]; }
@@ -31,7 +31,11 @@ async function loadGeo(T){ const b=T.base||BASE;
     if(e.two)m.side=THREE.DoubleSide; soft(m); cache[key]=m; P.mats.push(m); return m; }
   for(const e of j.parts){
     const g=new THREE.BufferGeometry();
-    g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(bin,e.p,e.nv*3),3));
+    let pos=new Float32Array(bin,e.p,e.nv*3);
+    // cabin window panes that sit a few millimetres inside the skin: the skin's badly cut window holes hide half of
+    // each pane, so they show as dashes and triangles. Lift side-facing panes just outside the skin.
+    if(T.glassOut&&e.kind==='glass'){ const n=new Int8Array(bin,e.n,e.nv*3); pos=pos.slice(); for(let i=0;i<e.nv;i++){ const nx=n[i*3]/127, x=pos[i*3]; if(Math.abs(nx)<0.6||Math.abs(x)<1)continue; const s=(nx*x>0?1:-1)*T.glassOut; pos[i*3]+=nx*s; pos[i*3+1]+=n[i*3+1]/127*s; pos[i*3+2]+=n[i*3+2]/127*s; } }
+    g.setAttribute('position',new THREE.BufferAttribute(pos,3));
     g.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(bin,e.n,e.nv*3),3,true));
     g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(bin,e.uv,e.nv*2),2));
     g.setIndex(new THREE.BufferAttribute(e.i32?new Uint32Array(bin,e.i,e.ni):new Uint16Array(bin,e.i,e.ni),1));
