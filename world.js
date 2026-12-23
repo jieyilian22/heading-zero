@@ -392,7 +392,7 @@ function makeA320(){
 
 /* ---------- per-frame ---------- */
 const _v=new THREE.Vector3();
-W.update=function(camera,dt,view){ W._dt=dt;
+W.update=function(camera,dt,view,inFlight){ W._dt=dt;
   // floating origin rebase
   const ap=W.toLocal(S.lat,S.lon,S.alt);
   if(Math.abs(ap.x)>6000||Math.abs(ap.z)>6000){ W.setOrigin(S.lat,S.lon); ap.copy(W.toLocal(S.lat,S.lon,S.alt)); }
@@ -436,7 +436,8 @@ W.update=function(camera,dt,view){ W._dt=dt;
   // Explore flies a small copy outside, but from the cockpit it uses the same real flight deck as the other modes
   const ext=view!=='cockpit'&&view!=='hud', kidsOut=W.kids&&view!=='cockpit'; if(fg){ fg.visible=!kidsOut; if(!kidsOut){ FS.fgPlane.setExterior(fg,ext); FS.fgPlane.animate(fg,S.gearPos,S.eng[0]&&S.eng[0].n1,S.eng[1]&&S.eng[1].n1,dt); } if(mini&&!kidsOut)mini.visible=false; } else A.getObjectByName('body').visible=ext; const DK=FS.fgDeck, deckOn=!!(DK&&fg&&view==='cockpit');
   if(DK&&DK.group){ if(DK.group.parent!==fg&&fg)fg.add(DK.group); DK.group.position.z=sim.AC.deckZ||0; DK.group.position.y=sim.AC.deckY||0; }
-  if(deckOn&&!DK._p)DK.load().then(()=>DK.attach(fg)).catch(e=>console.warn('Flight deck model failed, keeping simple cockpit',e));
+  // the flight deck downloads as soon as a flight starts, so the cockpit view opens without a wait
+  if(DK&&fg&&!DK._p&&(deckOn||(inFlight&&fg.userData.ac===W._acWant)))DK.load().then(()=>{ DK.attach(fg); if(DK.group&&!DK.active){ DK.group.visible=true; try{ renderer.compile(scene,camera); }catch(e){} DK.group.visible=false; } }).catch(e=>console.warn('Flight deck model failed, keeping simple cockpit',e));
   if(DK)DK.setActive(deckOn&&DK.wired); if(DK&&DK.group)DK.group.visible=DK.active;
   if(FS.cockpit&&FS.cockpit.root)FS.cockpit.root.visible=view==='cockpit'&&!(DK&&DK.active); if(DK)DK.update(); if(kidsOut)kidsVisibility(ext);
 };

@@ -483,7 +483,7 @@ function frame(now){
   if(FS.atc&&(state==='flight'||state==='paused'))FS.atc.tick(now,state);
   if(state==='flight'&&FS.lwx&&!S.paused)FS.lwx.tick(dtR*(S.timeAccel||1));
   if(state==='flight')W.timeTick(dtR*(S.timeAccel||1)); todClock(now);
-  if(state!=='menu'||true){ W.update(camera,dtR,state==='menu'?'chase':view); if(state!=='menu')landmarkLabels(); }
+  if(state!=='menu'||true){ W.update(camera,dtR,state==='menu'?'chase':view,state!=='menu'); if(state!=='menu')landmarkLabels(); }
   updateCamera(dtR);
   if(state!=='menu'&&view==='cockpit')FS.cockpit.update(now);
   if(state!=='menu'&&view!=='cockpit'&&now-miniT>60){ miniT=now; const P=$('mPFD').getContext('2d'),N=$('mND').getContext('2d'),E=$('mEWD').getContext('2d'); P.save();P.scale(400/512,400/512);D.pfd(P,512,512,S,0);P.restore(); N.save();N.scale(400/512,400/512);D.nd(N,512,512,S,0);N.restore(); E.save();E.scale(400/512,400/512);D.ewd(E,512,512,S);E.restore(); }

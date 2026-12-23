@@ -121,6 +121,10 @@ D.load=function(){ if(D._p)return D._p; const my=st, C=CFG[D.kind], BASE=C.base;
     else if(map){ const cut=/(ECAM|fcu|fcu2|MCDU_screen|dcdu-screen)\.png$/.test(e.tex); m=new THREE.MeshStandardMaterial({map,roughness:e.tex==='fd_leather.png'?0.55:0.78,metalness:0,transparent:cut,alphaTest:cut?0.05:0,emissive:0x000000,emissiveMap:map}); }
     else m=new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(...e.rgb),roughness:0.7,metalness:0});
     if(e.trans>0.01&&!map){ m.transparent=true; m.opacity=1-e.trans; m.depthWrite=false; }
+    // three r128 writes a texture's alpha into the canvas even for opaque materials, and the real-world scenery is
+    // drawn behind the canvas, so label overlays (alpha PNGs on top of panel faces) let the city show through.
+    // Cut those overlays out like FlightGear does and always write full alpha for opaque parts.
+    if(!m.transparent){ if(map&&/\.(png|webp)$/i.test(tm[e.tex]||''))m.alphaTest=Math.max(m.alphaTest,0.4); m.onBeforeCompile=sh=>{ sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\n\tgl_FragColor.a=1.0;'); }; }
     if(e.two)m.side=THREE.DoubleSide; m.envMapIntensity=0.45; cache[key]=m; my.mats.push(m); return m; }
   for(const e of j.parts){
     // movable parts hinge at the bottom centre of their bounding box (offset applied here: translate() would break the int8 normals in r128)
@@ -149,7 +153,7 @@ D.attach=function(fgRoot){ const C=FS.cockpit; if(!C||!D.group)return; fgRoot.ad
   for(const sc of C.scr||[]){ const nm=sc.kind==='pfd'?(sc.side?'pfd2.screen':'pfd1.screen'):sc.kind==='nd'?(sc.side?'ND_R.screen':'ND.screen'):sc.kind==='ewd'?'uecam.screen':sc.kind==='sd'?'lecam.screen':sc.kind==='mcdu'?(C.mcdus.indexOf(sc.mcdu)===1?'mcdu2.screen':'mcdu1.screen'):null;
     const m=nm&&D.screens[nm]; if(m){ const mm=new THREE.MeshStandardMaterial({color:0x000000,emissive:0xffffff,emissiveMap:sc.t,roughness:CFG[D.kind].scrRough||0.08,metalness:0,envMapIntensity:0.35,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-8}); if(FS.fgPlane._rt)mm.envMap=FS.fgPlane._rt.texture; FS.fgPlane.mats.push(mm); m.material=mm;
       // lift each screen 3 mm towards the pilot so bezels that sit flush with it can't cut through (777 CDU)
-      if(!m.userData.lifted){ m.userData.lifted=1; m.geometry.computeBoundingBox(); const c=m.geometry.boundingBox.getCenter(new THREE.Vector3()); m.position.addScaledVector(D.eye.clone().sub(c).normalize(),0.003); } } }
+      if(!m.userData.lifted){ m.userData.lifted=1; m.geometry.computeBoundingBox(); const c=m.geometry.boundingBox.getCenter(new THREE.Vector3()); if(m.userData.hinge)c.add(m.userData.hinge.position); /* geometry sits relative to its hinge: back to deck coordinates, or the lift points away from the pilot */ m.position.addScaledVector(D.eye.clone().sub(c).normalize(),0.003); } } }
   const K=CFG[D.kind]; (D.kind==='A320'?fcuBuild:mcpBuild)();
   D.oldClick=C.clickables.slice(); D.newClick=[];
   for(const o of D.oldClick){ const def=o.userData.ctl; if(!def)continue; const fn=K.map[def.name]; const m=fn&&D.parts[fn]; if(!m||m.userData.ctl)continue; m.userData.ctl=def; D.newClick.push(m); }
